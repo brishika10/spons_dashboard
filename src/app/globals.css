@@ -2,20 +2,24 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-}
+:root { --background: #f6f7f9; --foreground: #111827; }
+body { color: var(--foreground); background: var(--background); font-family: var(--font-geist-sans), system-ui, sans-serif; }
+.tabular { font-variant-numeric: tabular-nums; }
+@keyframes flashUp { 0% { background: #dcfce7; } 100% { background: white; } }
+@keyframes flashDown { 0% { background: #fee2e2; } 100% { background: white; } }
+.flash-up { animation: flashUp 1s ease-out; }
+.flash-down { animation: flashDown 1s ease-out; }
+@keyframes slideIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.slide-in { animation: slideIn .35s ease-out; }
+@keyframes pulse-dot { 0%,100% { opacity: 1 } 50% { opacity: .35 } }
+.live-dot { animation: pulse-dot 1.6s infinite; }
+.skeleton { background: linear-gradient(90deg,#eceef1 25%,#f5f6f8 50%,#eceef1 75%); background-size: 200% 100%; animation: sk 1.2s infinite; border-radius: 8px; }
+@keyframes sk { from { background-position: 200% 0 } to { background-position: -200% 0 } }
+.md table { border-collapse: collapse; margin: 6px 0; font-size: 12px; }
+.md th, .md td { border: 1px solid #e5e7eb; padding: 3px 6px; text-align: left; }
+.md th { background: #f3f4f6; }
+.md p { margin: 4px 0; }
+.md ul { list-style: disc; padding-left: 18px; margin: 4px 0; }
+.md ol { list-style: decimal; padding-left: 18px; margin: 4px 0; }
+.md a { color: #4f46e5; text-decoration: underline; }
+.md code { background: #f3f4f6; padding: 0 3px; border-radius: 3px; }
