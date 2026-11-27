@@ -38,7 +38,7 @@ export default function BrandDetail({ params }: { params: Promise<{ id: string }
           <Card title={`Contacts (${contacts.length})`} right={<Btn size="sm" onClick={() => openModal({ type: "contact_add", brand_id: id })}>+ Add contact</Btn>}>
             <ul className="space-y-2">{contacts.map((c) => {
               const last = s.lastIntByContact.get(c.contact_id); const opted = s.optedOut.has(c.contact_id) || !!c.do_not_contact;
-              return <li key={c.contact_id} className="border rounded-lg p-2 text-sm"><div className="flex items-center justify-between"><ContactLink id={c.contact_id} />{opted && <Chip color="black">Do not contact</Chip>}</div><div className="text-xs text-gray-500">{c.job_title} · last touch {last ? `${fdate(last.occurred_at)} (${ago(last.occurred_at, asOf)})` : "never"}</div>
+              return <li key={c.contact_id} className="border rounded-lg p-2 text-sm"><div className="flex items-center justify-between"><ContactLink id={c.contact_id} />{opted && <Chip color="black">Do not contact</Chip>}</div>{(c.phone || c.email) && <div className="text-xs text-gray-600">{[c.phone, c.email].filter(Boolean).join(" · ")}</div>}<div className="text-xs text-gray-500">{c.job_title} · last touch {last ? `${fdate(last.occurred_at)} (${ago(last.occurred_at, asOf)})` : "never"}</div>
                 <div className="flex gap-1 mt-1.5"><Btn size="sm" disabled={opted} onClick={() => openModal({ type: "log", prefill: { brand_id: id, contact_id: c.contact_id } })}>Log interaction</Btn><Btn size="sm" onClick={() => openModal({ type: "task", prefill: { linked_type: "brand", linked_id: id, contact_id: c.contact_id, title: `Follow up with ${c.contact_name}` } })}>+ Task</Btn></div></li>;
             })}</ul>
           </Card>

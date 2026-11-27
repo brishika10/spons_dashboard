@@ -8,7 +8,7 @@ export interface EventRow { event_name: string; history_start: string; history_e
 export interface Target { effective_at: string; qualified_brands_goal: number; confirmed_partnerships_goal: number; target_version: string }
 export interface TeamMember { owner_id: string; owner_name: string }
 export interface Brand extends Meta { brand_id: string; brand_name: string; industry: string; owner_id: string; owner_name?: string; created_at: string }
-export interface Contact extends Meta { contact_id: string; contact_name: string; job_title: string; brand_id: string; brand_name?: string; created_at: string; do_not_contact?: boolean }
+export interface Contact extends Meta { contact_id: string; contact_name: string; job_title: string; brand_id: string; brand_name?: string; created_at: string; do_not_contact?: boolean; phone?: string | null; email?: string | null; linkedin?: string | null; other_details?: string | null }
 export interface Campaign extends Meta { sponsor_campaign_id: string; campaign_name: string; channel: string; objective: string; audience: string; owner_id: string; owner_name?: string; planned_start_at: string; planned_end_at: string; created_at: string }
 export interface Interaction extends Meta {
   interaction_id: string; brand_id: string; contact_id: string; sponsor_campaign_id: string; channel: string;

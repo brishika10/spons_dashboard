@@ -99,6 +99,8 @@ async function seedAll(q: Q) {
 async function ensureSchema(c: Conn) {
   await c.exec(DATASET_DDL);
   await c.exec(APP_DDL);
+  // Contact details captured in the app (not in the source dataset)
+  await c.exec(`alter table sponsor_contacts add column if not exists phone text; alter table sponsor_contacts add column if not exists email text; alter table sponsor_contacts add column if not exists linkedin text; alter table sponsor_contacts add column if not exists other_details text;`);
   const seeded = await c.query(`select value from meta where key='seeded'`);
   if (seeded.length) return;
   await c.tx(async (q) => {

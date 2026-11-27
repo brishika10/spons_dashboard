@@ -214,3 +214,41 @@ export function Field({ label: l, required, children, hint, error }: { label: st
   return <label className="block mb-3"><span className="block text-xs font-medium text-gray-600 mb-1">{l}{required && <span className="text-red-500"> *</span>}</span>{children}{hint && <span className="block text-[11px] text-gray-400 mt-0.5">{hint}</span>}{error && <span className="block text-[11px] text-red-600 mt-0.5">{error}</span>}</label>;
 }
 export const inputCls = "w-full border border-gray-300 rounded-lg px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-200";
+
+/**
+ * Free-text input with suggestions: the user can type anything; matching existing values
+ * appear below while typing and can be clicked (or picked with arrow keys + Enter).
+ */
+export function AutoInput({ value, onChange, suggestions, placeholder, autoFocus, onPick, showAllOnFocus }: { value: string; onChange: (v: string) => void; suggestions: string[]; placeholder?: string; autoFocus?: boolean; onPick?: (v: string) => void; showAllOnFocus?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(-1);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); }; document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h); }, []);
+  const q = value.trim().toLowerCase();
+  const list = useMemo(() => {
+    const uniq = [...new Set(suggestions.filter(Boolean))];
+    if (!q) return showAllOnFocus ? uniq.slice(0, 8) : [];
+    const starts = uniq.filter((s) => s.toLowerCase().startsWith(q));
+    const contains = uniq.filter((s) => !s.toLowerCase().startsWith(q) && s.toLowerCase().includes(q));
+    return [...starts, ...contains].filter((s) => s.toLowerCase() !== q).slice(0, 8);
+  }, [q, suggestions, showAllOnFocus]);
+  const pick = (s: string) => { onChange(s); onPick?.(s); setOpen(false); setHi(-1); };
+  return (
+    <div className="relative" ref={ref}>
+      <input className={inputCls} value={value} placeholder={placeholder} autoFocus={autoFocus} autoComplete="off"
+        onChange={(e) => { onChange(e.target.value); setOpen(true); setHi(-1); }} onFocus={() => setOpen(true)}
+        onKeyDown={(e) => {
+          if (!open || !list.length) return;
+          if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => Math.min(h + 1, list.length - 1)); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
+          else if (e.key === "Enter" && hi >= 0) { e.preventDefault(); pick(list[hi]); }
+          else if (e.key === "Escape") setOpen(false);
+        }} />
+      {open && list.length > 0 && (
+        <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-56 overflow-y-auto text-sm">
+          {list.map((s, i) => <button type="button" key={s} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(s)} className={cx("block w-full text-left px-3 py-1.5", i === hi ? "bg-indigo-50" : "hover:bg-gray-50")}>{s}</button>)}
+        </div>
+      )}
+    </div>
+  );
+}

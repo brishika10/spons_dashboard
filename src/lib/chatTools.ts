@@ -150,7 +150,7 @@ export function runTool(ctx: ToolCtx, name: string, a: Record<string, unknown>):
       const id = ctx.brand(a.brand as string); if (!id) return { result: notFound("brand", a.brand), evidence: "" };
       const b = s.brandRows.find((x) => x.brand_id === id);
       const tl = brandTimeline(s, id);
-      const contacts = s.db.contacts.filter((c) => c.brand_id === id).map((c) => ({ contact_id: c.contact_id, name: c.contact_name, job_title: c.job_title, opted_out: s.optedOut.has(c.contact_id) || !!c.do_not_contact }));
+      const contacts = s.db.contacts.filter((c) => c.brand_id === id).map((c) => ({ contact_id: c.contact_id, name: c.contact_name, job_title: c.job_title, phone: c.phone ?? null, email: c.email ?? null, linkedin: c.linkedin ?? null, other_details: c.other_details ?? null, opted_out: s.optedOut.has(c.contact_id) || !!c.do_not_contact }));
       return { result: { brand: b, url: `/brands/${id}`, contacts, timeline: tl.slice(0, 60).map((e) => ({ at: e.at, type: e.kind, title: e.title, detail: e.detail, contact: s.db.contacts.find((c) => c.contact_id === e.contact_id)?.contact_name, outcome: e.outcome, source: e.source, extra: e.extra })) }, evidence: ev(`timeline for ${b?.brand_name ?? id} (${tl.length} events)`) };
     }
     case "list_tasks": {

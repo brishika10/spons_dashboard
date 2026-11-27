@@ -1,7 +1,7 @@
 "use client";
 import React, { useState } from "react";
 import { useApp } from "./AppContext";
-import { Btn, Chip, Drawer, Field, inputCls, BrandLink, outcomeColor, PriorityChip, DealLink, CampaignLink, cx } from "./ui";
+import { Btn, Chip, Drawer, Field, inputCls, BrandLink, outcomeColor, PriorityChip, DealLink, CampaignLink, cx, AutoInput } from "./ui";
 import { brandTimeline, taskBucket } from "@/lib/calc";
 import { fdate, ftime, label } from "@/lib/format";
 
@@ -13,22 +13,45 @@ export default function Drawers() {
 }
 
 function ContactDrawer({ id, onClose }: { id: string; onClose: () => void }) {
-  const { db, snap, openModal } = useApp();
+  const { db, snap, openModal, act } = useApp();
   const c = db!.contacts.find((x) => x.contact_id === id);
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ contact_name: "", job_title: "", phone: "", email: "", linkedin: "", other_details: "" });
   if (!c) return null;
   const ints = snap!.interactions.filter((i) => i.contact_id === id).reverse();
   const opted = snap!.optedOut.has(id) || !!c.do_not_contact;
+  const startEdit = () => { setForm({ contact_name: c.contact_name, job_title: c.job_title, phone: c.phone ?? "", email: c.email ?? "", linkedin: c.linkedin ?? "", other_details: c.other_details ?? "" }); setEditing(true); };
+  const save = async () => { if (await act("update_contact", { contact_id: id, ...form }, { toast: "Contact updated." })) setEditing(false); };
+  const titles = [...new Set(db!.contacts.map((x) => x.job_title))];
+  const row = (k: string, v: React.ReactNode) => <div className="flex gap-3 py-1"><span className="w-24 shrink-0 text-gray-500">{k}</span><span className="min-w-0 break-words">{v || <span className="text-gray-400">Not added</span>}</span></div>;
   return (
     <Drawer title={c.contact_name} onClose={onClose}>
-      <div className="text-sm space-y-1 mb-4">
-        <div>{c.job_title}</div>
-        <div>Brand: <BrandLink id={c.brand_id} /></div>
-        <div className="text-gray-500">Created {fdate(c.created_at)} · {c.source === "user" ? "added in app" : "from dataset"}</div>
-        {opted && <Chip color="black">Do not contact (opted out)</Chip>}
-      </div>
+      {editing ? (
+        <div className="mb-4">
+          <Field label="Name" required><input className={inputCls} value={form.contact_name} onChange={(e) => setForm({ ...form, contact_name: e.target.value })} /></Field>
+          <Field label="Job title" required><AutoInput value={form.job_title} onChange={(v) => setForm({ ...form, job_title: v })} suggestions={titles} /></Field>
+          <Field label="Phone"><input className={inputCls} type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
+          <Field label="Email"><input className={inputCls} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+          <Field label="LinkedIn"><input className={inputCls} value={form.linkedin} onChange={(e) => setForm({ ...form, linkedin: e.target.value })} /></Field>
+          <Field label="Other details"><textarea rows={2} className={inputCls} value={form.other_details} onChange={(e) => setForm({ ...form, other_details: e.target.value })} /></Field>
+          <div className="flex gap-2"><Btn variant="primary" size="sm" disabled={!form.contact_name.trim() || !form.job_title.trim()} onClick={save}>Save</Btn><Btn size="sm" onClick={() => setEditing(false)}>Cancel</Btn></div>
+        </div>
+      ) : (
+        <div className="text-sm mb-4">
+          {row("Job title", c.job_title)}
+          {row("Brand", <BrandLink id={c.brand_id} />)}
+          {row("Phone", c.phone ? <a className="text-indigo-700 hover:underline" href={`tel:${c.phone.replace(/\s/g, "")}`}>{c.phone}</a> : null)}
+          {row("Email", c.email ? <a className="text-indigo-700 hover:underline" href={`mailto:${c.email}`}>{c.email}</a> : null)}
+          {row("LinkedIn", c.linkedin ? <a className="text-indigo-700 hover:underline" href={/^https?:/.test(c.linkedin) ? c.linkedin : `https://${c.linkedin}`} target="_blank" rel="noreferrer">{c.linkedin}</a> : null)}
+          {row("Other", c.other_details)}
+          <div className="text-xs text-gray-500 mt-2">Added {fdate(c.created_at)} · {c.source === "user" ? "entered in app" : "from dataset"}</div>
+          {opted && <div className="mt-2"><Chip color="black">Do not contact (opted out)</Chip></div>}
+        </div>
+      )}
       <div className="flex gap-2 mb-4">
-        <Btn variant="primary" size="sm" onClick={() => { onClose(); openModal({ type: "log", prefill: { brand_id: c.brand_id, contact_id: id } }); }}>Log interaction</Btn>
+        <Btn variant="primary" size="sm" disabled={opted} onClick={() => { onClose(); openModal({ type: "log", prefill: { brand_id: c.brand_id, contact_id: id } }); }}>Log interaction</Btn>
         <Btn size="sm" onClick={() => { onClose(); openModal({ type: "task", prefill: { linked_type: "brand", linked_id: c.brand_id, contact_id: id, title: `Follow up with ${c.contact_name}` } }); }}>+ Task</Btn>
+        {!editing && <Btn size="sm" variant="ghost" onClick={startEdit}>Edit details</Btn>}
       </div>
       <h4 className="text-sm font-semibold mb-2">Interactions ({ints.length})</h4>
       <div className="space-y-2">

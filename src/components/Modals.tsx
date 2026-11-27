@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
 import { useApp } from "./AppContext";
-import { Btn, Field, Modal, inputCls, cx, Chip, FlagChip } from "./ui";
+import { Btn, Field, Modal, inputCls, cx, Chip, FlagChip, AutoInput } from "./ui";
 import { addDays, STAGES, OPEN_STAGES } from "@/lib/calc";
 import { inr, label, pct, fdate } from "@/lib/format";
 
@@ -35,6 +35,21 @@ function Multi({ options, value, onChange }: { options: string[]; value: string[
   return <div className="flex gap-1 flex-wrap">{options.map((o) => <button type="button" key={o} onClick={() => onChange(value.includes(o) ? value.filter((x) => x !== o) : [...value, o])} className={cx("px-2 py-0.5 rounded-full border text-xs", value.includes(o) ? "bg-indigo-50 border-indigo-400 text-indigo-700" : "bg-white border-gray-300 text-gray-600")}>{o}</button>)}</div>;
 }
 
+type ContactDraft = { contact_name: string; job_title: string; phone: string; email: string; linkedin: string; other_details: string };
+const emptyContact: ContactDraft = { contact_name: "", job_title: "", phone: "", email: "", linkedin: "", other_details: "" };
+
+/** Optional contact details shared by the log-interaction and add-contact forms. */
+function ContactDetailFields({ c, set }: { c: ContactDraft; set: (c: ContactDraft) => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-x-4">
+      <Field label="Phone"><input className={inputCls} type="tel" value={c.phone} onChange={(e) => set({ ...c, phone: e.target.value })} /></Field>
+      <Field label="Email"><input className={inputCls} type="email" value={c.email} onChange={(e) => set({ ...c, email: e.target.value })} /></Field>
+      <Field label="LinkedIn"><input className={inputCls} value={c.linkedin} onChange={(e) => set({ ...c, linkedin: e.target.value })} /></Field>
+      <Field label="Other details"><input className={inputCls} value={c.other_details} onChange={(e) => set({ ...c, other_details: e.target.value })} /></Field>
+    </div>
+  );
+}
+
 export default function Modals() {
   const { modal, closeModal } = useApp();
   if (!modal) return null;
@@ -64,40 +79,80 @@ function LogInteractionModal({ prefill, onClose }: { prefill?: Record<string, un
     return { brand_id, contact_id: (prefill?.contact_id as string) ?? "", occurred_at: `${asOf}T${new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(11, 16)}`, logged_by: user!.owner_id ?? db!.brands.find((b) => b.brand_id === brand_id)?.owner_id ?? "", sponsor_campaign_id: (prefill?.sponsor_campaign_id as string) ?? last?.sponsor_campaign_id ?? "", channel: "Call", event_type: (prefill?.event_type as string) ?? "", outcome: "", sentiment: "", notes: "", origin_interaction_id: "", follow_up_needed: false, next_contact_date: addDays(asOf, 2), next_action: "Call back", create_task: true, budget_mentioned_inr: "", interest_areas: [], decision_maker_involved: "", objections: [] };
   });
   const [showDeal, setShowDeal] = useState(false);
+  // One box each for brand and contact: picking a suggestion uses the existing record,
+  // anything else typed is saved as a new brand / contact.
+  const [brandText, setBrandText] = useState(() => db!.brands.find((b) => b.brand_id === prefill?.brand_id)?.brand_name ?? "");
+  const [contactText, setContactText] = useState(() => db!.contacts.find((c) => c.contact_id === prefill?.contact_id)?.contact_name ?? "");
+  const [nb, setNb] = useState({ industry: "", owner_id: user!.owner_id ?? "" });
+  const [nc, setNc] = useState<ContactDraft>(emptyContact);
+  const norm = (x: string) => x.trim().toLowerCase();
+  const matchedBrand = brandText.trim() ? db!.brands.find((b) => norm(b.brand_name) === norm(brandText)) : undefined;
+  const newBrand = !!brandText.trim() && !matchedBrand;
+  const brandContacts = matchedBrand ? db!.contacts.filter((c) => c.brand_id === matchedBrand.brand_id) : [];
+  const matchedContact = contactText.trim() ? brandContacts.find((c) => norm(c.contact_name) === norm(contactText)) : undefined;
+  const newContact = !!contactText.trim() && !matchedContact;
+  const jobTitles = [...new Set(db!.contacts.map((c) => c.job_title))].sort();
+  const industries = [...new Set(db!.brands.map((b) => b.industry))].sort();
   const [err, setErr] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const set = (k: string, v: unknown) => setF((p) => ({ ...p, [k]: v }));
-  const contacts = db!.contacts.filter((c) => c.brand_id === f.brand_id);
   const optedOut = (id: string) => snap!.optedOut.has(id) || !!db!.contacts.find((c) => c.contact_id === id)?.do_not_contact;
-  const earlier = snap!.interactions.filter((i) => i.contact_id === f.contact_id).slice(-15).reverse();
-  useEffect(() => { if (f.brand_id && !f.sponsor_campaign_id) { const l = snap!.lastIntByBrand.get(f.brand_id as string); if (l) set("sponsor_campaign_id", l.sponsor_campaign_id); } }, [f.brand_id, f.sponsor_campaign_id, snap]);
+  const earlier = matchedContact ? snap!.interactions.filter((i) => i.contact_id === matchedContact.contact_id).slice(-15).reverse() : [];
+  const brandId = matchedBrand?.brand_id;
+  useEffect(() => { if (brandId) { const l = snap!.lastIntByBrand.get(brandId); setF((p) => (p.sponsor_campaign_id ? p : { ...p, sponsor_campaign_id: l?.sponsor_campaign_id ?? "" })); } }, [brandId, snap]);
 
   const save = async (again: boolean) => {
     const e: Record<string, string> = {};
-    for (const k of ["brand_id", "contact_id", "occurred_at", "logged_by", "sponsor_campaign_id", "channel", "event_type", "outcome"]) if (!f[k]) e[k] = "Required";
+    for (const k of ["occurred_at", "logged_by", "sponsor_campaign_id", "channel", "event_type", "outcome"]) if (!f[k]) e[k] = "Required";
+    if (!brandText.trim()) e.brand = "Required";
+    if (newBrand && !nb.industry.trim()) e.nb_industry = "Required for a new brand";
+    if (newBrand && isLead && !nb.owner_id) e.nb_owner = "Required for a new brand";
+    if (!contactText.trim()) e.contact = "Required";
+    if (newContact && !nc.job_title.trim()) e.nc_title = "Required for a new contact";
     if (f.follow_up_needed && !f.next_contact_date) e.next_contact_date = "Required when follow-up is needed";
     setErr(e); if (Object.keys(e).length) return;
     setSaving(true);
     const occurred = `${String(f.occurred_at).slice(0, 16)}:00+05:30`;
-    const r = await act("log_interaction", { ...f, occurred_at: occurred, budget_mentioned_inr: f.budget_mentioned_inr || null, decision_maker_involved: f.decision_maker_involved === "" ? null : f.decision_maker_involved === "yes" }, { toast: "Interaction logged. Metrics updated." });
+    const r = await act("log_interaction", {
+      ...f,
+      brand_id: newBrand ? null : matchedBrand!.brand_id, contact_id: newContact ? null : matchedContact!.contact_id,
+      new_brand: newBrand ? { brand_name: brandText.trim(), industry: nb.industry, owner_id: nb.owner_id } : null,
+      new_contact: newContact ? { ...nc, contact_name: contactText.trim() } : null,
+      origin_interaction_id: newContact ? null : f.origin_interaction_id, occurred_at: occurred,
+      budget_mentioned_inr: f.budget_mentioned_inr || null, decision_maker_involved: f.decision_maker_involved === "" ? null : f.decision_maker_involved === "yes",
+    }, { toast: `Interaction logged${newBrand ? `; ${brandText.trim()} added as a new brand` : newContact ? `; ${contactText.trim()} added as a contact` : ""}. Metrics updated.` });
     setSaving(false);
     if (!r) return;
-    if (r.suggest_qualify) { openModal({ type: "qualify_prompt", brand_id: f.brand_id as string, brand_name: String(r.brand_name) }); return; }
-    if (again) setF((p) => ({ ...p, contact_id: "", event_type: "", outcome: "", notes: "", sentiment: "", origin_interaction_id: "" })); else onClose();
+    if (r.suggest_qualify) { openModal({ type: "qualify_prompt", brand_id: String(r.brand_id), brand_name: String(r.brand_name) }); return; }
+    if (again) { setContactText(""); setNc(emptyContact); setNb({ industry: "", owner_id: user!.owner_id ?? "" }); setF((p) => ({ ...p, event_type: "", outcome: "", notes: "", sentiment: "", origin_interaction_id: "" })); } else onClose();
   };
 
   return (
     <Modal title="Log interaction" onClose={onClose} footer={<><Btn onClick={onClose}>Cancel</Btn><Btn disabled={saving} onClick={() => save(true)}>Save and log another</Btn><Btn variant="primary" disabled={saving} onClick={() => save(false)}>Save</Btn></>}>
       <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">Who and how</h4>
       <div className="grid grid-cols-2 gap-x-4">
-        <Field label="Brand" required error={err.brand_id}><SearchSelect value={f.brand_id as string} onChange={(v) => setF((p) => ({ ...p, brand_id: v, contact_id: "", sponsor_campaign_id: snap!.lastIntByBrand.get(v)?.sponsor_campaign_id ?? "" }))} options={db!.brands.map((b) => ({ value: b.brand_id, label: b.brand_name, sub: b.industry }))} placeholder="Search brand" /></Field>
-        <Field label="Contact" required error={err.contact_id}>
-          <div className="flex gap-1">
-            <select className={inputCls} value={f.contact_id as string} onChange={(e) => set("contact_id", e.target.value)} disabled={!f.brand_id}><option value="">{f.brand_id ? "Select contact" : "Pick a brand first"}</option>{contacts.map((c) => <option key={c.contact_id} value={c.contact_id}>{c.contact_name} — {c.job_title}{optedOut(c.contact_id) ? " (DO NOT CONTACT)" : ""}</option>)}</select>
-            {!!f.brand_id && <Btn size="sm" onClick={() => openModal({ type: "contact_add", brand_id: f.brand_id as string })} title="Add contact">+</Btn>}
-          </div>
-          {!!f.contact_id && optedOut(f.contact_id as string) && <span className="text-[11px] text-red-600">This contact opted out. Do not contact.</span>}
+        <Field label="Brand" required error={err.brand}>
+          <AutoInput value={brandText} onChange={(v) => { setBrandText(v); setContactText(""); }} suggestions={db!.brands.map((b) => b.brand_name)} autoFocus={!brandText} />
+          {matchedBrand && <span className="block text-[11px] text-gray-500 mt-0.5">{matchedBrand.industry} · owner {snap!.teamName(matchedBrand.owner_id)}</span>}
+          {newBrand && <span className="block text-[11px] text-indigo-700 mt-0.5">New brand. It will be added when you save.</span>}
         </Field>
+        <Field label="Contact" required error={err.contact}>
+          <AutoInput value={contactText} onChange={setContactText} suggestions={brandContacts.map((c) => c.contact_name)} showAllOnFocus />
+          {matchedContact && <span className="block text-[11px] text-gray-500 mt-0.5">{matchedContact.job_title}{matchedContact.phone ? ` · ${matchedContact.phone}` : ""}{matchedContact.email ? ` · ${matchedContact.email}` : ""}</span>}
+          {matchedContact && optedOut(matchedContact.contact_id) && <span className="block text-[11px] text-red-600">This contact opted out. Do not contact.</span>}
+          {newContact && <span className="block text-[11px] text-indigo-700 mt-0.5">New contact. Add their details below.</span>}
+        </Field>
+        {newBrand && <>
+          <Field label="Industry" required error={err.nb_industry}><AutoInput value={nb.industry} onChange={(v) => setNb({ ...nb, industry: v })} suggestions={industries} /></Field>
+          {isLead ? <Field label="Brand owner" required error={err.nb_owner}><select className={inputCls} value={nb.owner_id} onChange={(e) => setNb({ ...nb, owner_id: e.target.value })}><option value="">Select</option>{db!.team.map((t) => <option key={t.owner_id} value={t.owner_id}>{t.owner_name}</option>)}</select></Field> : <div />}
+        </>}
+        {newContact && <div className="col-span-2 border border-gray-200 bg-gray-50 rounded-lg p-3 mb-3">
+          <div className="grid grid-cols-2 gap-x-4">
+            <Field label="Job title" required error={err.nc_title}><AutoInput value={nc.job_title} onChange={(v) => setNc({ ...nc, job_title: v })} suggestions={jobTitles} /></Field>
+            <div />
+          </div>
+          <ContactDetailFields c={nc} set={setNc} />
+        </div>}
         <Field label="Date and time (IST)" required><input type="datetime-local" className={inputCls} value={f.occurred_at as string} onChange={(e) => set("occurred_at", e.target.value)} /></Field>
         <Field label="Logged by" required error={err.logged_by}><select className={inputCls} value={f.logged_by as string} onChange={(e) => set("logged_by", e.target.value)} disabled={!isLead}><option value="">Select</option>{db!.team.map((t) => <option key={t.owner_id} value={t.owner_id}>{t.owner_name}</option>)}</select></Field>
         <Field label="How we reached them (campaign)" required error={err.sponsor_campaign_id}><select className={inputCls} value={f.sponsor_campaign_id as string} onChange={(e) => set("sponsor_campaign_id", e.target.value)}><option value="">Select</option>{db!.campaigns.map((c) => <option key={c.sponsor_campaign_id} value={c.sponsor_campaign_id}>{c.campaign_name}</option>)}</select></Field>
@@ -281,23 +336,25 @@ function BrandModal({ onClose }: { onClose: () => void }) {
   const { db, user, act, isLead } = useApp();
   const [f, setF] = useState({ brand_name: "", industry: "", owner_id: user!.owner_id ?? "" });
   const industries = [...new Set(db!.brands.map((b) => b.industry))].sort();
-  const save = async () => { if (!f.brand_name || !f.industry || !f.owner_id) return; if (await act("add_brand", f, { toast: "Brand added." })) onClose(); };
+  const dup = !!f.brand_name.trim() && db!.brands.some((b) => b.brand_name.trim().toLowerCase() === f.brand_name.trim().toLowerCase());
+  const save = async () => { if (!f.brand_name || !f.industry || !f.owner_id || dup) return; if (await act("add_brand", f, { toast: "Brand added." })) onClose(); };
   return (
-    <Modal title="New brand" width={480} onClose={onClose} footer={<><Btn onClick={onClose}>Cancel</Btn><Btn variant="primary" onClick={save} disabled={!f.brand_name || !f.industry || !f.owner_id}>Save</Btn></>}>
-      <Field label="Name" required><input className={inputCls} value={f.brand_name} onChange={(e) => setF({ ...f, brand_name: e.target.value })} /></Field>
-      <Field label="Industry" required><input list="industries" className={inputCls} value={f.industry} onChange={(e) => setF({ ...f, industry: e.target.value })} /><datalist id="industries">{industries.map((i) => <option key={i} value={i} />)}</datalist></Field>
+    <Modal title="New brand" width={480} onClose={onClose} footer={<><Btn onClick={onClose}>Cancel</Btn><Btn variant="primary" onClick={save} disabled={!f.brand_name || !f.industry || !f.owner_id || dup}>Save</Btn></>}>
+      <Field label="Name" required error={dup ? "This brand already exists." : undefined}><AutoInput value={f.brand_name} onChange={(v) => setF({ ...f, brand_name: v })} suggestions={db!.brands.map((b) => b.brand_name)} autoFocus /></Field>
+      <Field label="Industry" required><AutoInput value={f.industry} onChange={(v) => setF({ ...f, industry: v })} suggestions={industries} /></Field>
       <Field label="Owner" required><select className={inputCls} disabled={!isLead} value={f.owner_id} onChange={(e) => setF({ ...f, owner_id: e.target.value })}><option value="">Select</option>{db!.team.map((t) => <option key={t.owner_id} value={t.owner_id}>{t.owner_name}</option>)}</select></Field>
     </Modal>
   );
 }
 function ContactModal({ brand_id, onClose }: { brand_id: string; onClose: () => void }) {
   const { act, db } = useApp();
-  const [f, setF] = useState({ contact_name: "", job_title: "" });
+  const [f, setF] = useState<ContactDraft>(emptyContact);
   const save = async () => { if (await act("add_contact", { ...f, brand_id }, { toast: "Contact added." })) onClose(); };
   return (
-    <Modal title={`Add contact — ${db!.brands.find((b) => b.brand_id === brand_id)?.brand_name}`} width={440} onClose={onClose} footer={<><Btn onClick={onClose}>Cancel</Btn><Btn variant="primary" onClick={save} disabled={!f.contact_name || !f.job_title}>Save</Btn></>}>
+    <Modal title={`Add contact — ${db!.brands.find((b) => b.brand_id === brand_id)?.brand_name}`} width={560} onClose={onClose} footer={<><Btn onClick={onClose}>Cancel</Btn><Btn variant="primary" onClick={save} disabled={!f.contact_name || !f.job_title}>Save</Btn></>}>
       <Field label="Name" required><input className={inputCls} value={f.contact_name} onChange={(e) => setF({ ...f, contact_name: e.target.value })} /></Field>
-      <Field label="Job title" required><input className={inputCls} value={f.job_title} onChange={(e) => setF({ ...f, job_title: e.target.value })} /></Field>
+      <Field label="Job title" required><AutoInput value={f.job_title} onChange={(v) => setF({ ...f, job_title: v })} suggestions={[...new Set(db!.contacts.map((c) => c.job_title))]} /></Field>
+      <ContactDetailFields c={f} set={setF} />
     </Modal>
   );
 }
@@ -312,7 +369,7 @@ function StatusModal({ brand_id, status, prompt, onClose }: { brand_id: string; 
       {prompt && <p className="text-sm mb-3">{prompt} <span className="text-gray-500">A positive reply alone does not establish qualification, so give the fit reason.</span></p>}
       <div className="text-xs text-gray-500 mb-2">Current status: {label(cur)}</div>
       {!prompt && <Field label="New status" required><select className={inputCls} value={s} onChange={(e) => setS(e.target.value)}>{["unreviewed", "engaged", "qualified", "unqualified", "dormant"].map((x) => <option key={x} value={x}>{label(x)}</option>)}</select></Field>}
-      <Field label="Reason" required><textarea rows={2} className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Audience and budget fit confirmed in meeting" /></Field>
+      <Field label="Reason" required><textarea rows={2} className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
     </Modal>
   );
 }

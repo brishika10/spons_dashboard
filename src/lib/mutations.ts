@@ -19,6 +19,14 @@ const str = (v: unknown) => (v == null || v === "" ? null : String(v));
 const req = (p: P, ...keys: string[]) => { for (const k of keys) if (p[k] == null || p[k] === "") throw new MutationError(`Missing required field: ${k}`); };
 const isLead = (u: User) => u.role === "lead";
 
+/** Optional contact details (phone, email, LinkedIn, other). Light validation; free text otherwise. */
+function contactDetails(src: P | null | undefined) {
+  const d = { phone: str(src?.phone)?.trim() ?? null, email: str(src?.email)?.trim() ?? null, linkedin: str(src?.linkedin)?.trim() ?? null, other_details: str(src?.other_details)?.trim() ?? null };
+  if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) throw new MutationError("Email address looks invalid");
+  if (d.phone && !/^[+\d][\d\s()-]{6,19}$/.test(d.phone)) throw new MutationError("Phone number looks invalid (digits, spaces, +, - only)");
+  return d;
+}
+
 async function one(sql: string, params: unknown[]) { return (await query(sql, params))[0]; }
 async function teamName(owner_id: string | null) { if (!owner_id) return null; return ((await one(`select owner_name from team where owner_id=$1`, [owner_id]))?.owner_name as string) ?? null; }
 
@@ -43,6 +51,7 @@ export async function mutate(user: User, action: string, p: P, asOf: string): Pr
       // A brand and/or contact found during outreach can be created in the same save (new_brand / new_contact).
       const nb = (p.new_brand ?? null) as { brand_name?: string; industry?: string; owner_id?: string } | null;
       const nc = (p.new_contact ?? null) as { contact_name?: string; job_title?: string } | null;
+      const ncDetails = nc ? contactDetails(nc as P) : null;
       req(p, "sponsor_campaign_id", "channel", "event_type", "outcome");
       if (!nb) req(p, "brand_id");
       if (!nc) req(p, "contact_id");
@@ -75,7 +84,7 @@ export async function mutate(user: User, action: string, p: P, asOf: string): Pr
           await q(`insert into brands (brand_id, brand_name, industry, owner_name, owner_id, created_at, source, created_by, updated_at) values ($1,$2,$3,$4,$5,$6,'user',$7,$8)`, [newBrandId, brand.brand_name, nb!.industry!.trim(), newBrandOwnerName, newBrandOwner, occurred_at, user.user_id, realNow()]);
           await q(`insert into brand_qualification values ($1,$2,'unreviewed','Brand added in app while logging an interaction; fit not assessed.',$3,$4,$5,$6,'user',$7,$8)`, [rid("UBQ"), brand.brand_name, camp.campaign_name, occurred_at, newBrandId, p.sponsor_campaign_id, user.user_id, realNow()]);
         }
-        if (newContactId) await q(`insert into sponsor_contacts (contact_id, contact_name, job_title, brand_name, brand_id, created_at, source, created_by, updated_at) values ($1,$2,$3,$4,$5,$6,'user',$7,$8)`, [newContactId, contact.contact_name, nc!.job_title!.trim(), brand.brand_name, brand_id, occurred_at, user.user_id, realNow()]);
+        if (newContactId) await q(`insert into sponsor_contacts (contact_id, contact_name, job_title, brand_name, brand_id, created_at, source, created_by, updated_at, phone, email, linkedin, other_details) values ($1,$2,$3,$4,$5,$6,'user',$7,$8,$9,$10,$11,$12)`, [newContactId, contact.contact_name, nc!.job_title!.trim(), brand.brand_name, brand_id, occurred_at, user.user_id, realNow(), ncDetails!.phone, ncDetails!.email, ncDetails!.linkedin, ncDetails!.other_details]);
         await q(`insert into sponsor_interactions (interaction_id, brand_name, contact_name, campaign_name, channel, event_type, outcome, summary, occurred_at, attempt_id, origin_interaction_id, brand_id, contact_id, sponsor_campaign_id, owner_id, source, created_by, updated_at)
           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'user',$16,$17)`,
           [id, brand.brand_name, contact.contact_name, camp.campaign_name, p.channel, p.event_type, p.outcome, str(p.notes) ?? `Logged ${String(p.event_type).replace(/_/g, " ")}`, occurred_at, id, str(p.origin_interaction_id), brand_id, contact_id, p.sponsor_campaign_id, logged_by, user.user_id, realNow()]);
@@ -123,9 +132,17 @@ export async function mutate(user: User, action: string, p: P, asOf: string): Pr
       req(p, "brand_id", "contact_name", "job_title");
       const b = await one(`select brand_name from brands where brand_id=$1`, [p.brand_id]);
       if (!b) throw new MutationError("Unknown brand");
-      const id = rid("UCON");
-      await tx(async (q) => { await q(`insert into sponsor_contacts (contact_id, contact_name, job_title, brand_name, brand_id, created_at, source, created_by, updated_at) values ($1,$2,$3,$4,$5,$6,'user',$7,$8)`, [id, p.contact_name, p.job_title, b.brand_name, p.brand_id, now, user.user_id, realNow()]); });
+      const id = rid("UCON"); const det = contactDetails(p);
+      await tx(async (q) => { await q(`insert into sponsor_contacts (contact_id, contact_name, job_title, brand_name, brand_id, created_at, source, created_by, updated_at, phone, email, linkedin, other_details) values ($1,$2,$3,$4,$5,$6,'user',$7,$8,$9,$10,$11,$12)`, [id, p.contact_name, p.job_title, b.brand_name, p.brand_id, now, user.user_id, realNow(), det.phone, det.email, det.linkedin, det.other_details]); });
       return { contact_id: id };
+    }
+    case "update_contact": {
+      req(p, "contact_id", "contact_name", "job_title");
+      const c = await one(`select contact_id from sponsor_contacts where contact_id=$1`, [p.contact_id]);
+      if (!c) throw new MutationError("Contact not found", 404);
+      const det = contactDetails(p);
+      await tx(async (q) => { await q(`update sponsor_contacts set contact_name=$2, job_title=$3, phone=$4, email=$5, linkedin=$6, other_details=$7, updated_at=$8 where contact_id=$1`, [p.contact_id, String(p.contact_name).trim(), String(p.job_title).trim(), det.phone, det.email, det.linkedin, det.other_details, realNow()]); });
+      return { ok: true };
     }
     case "add_brand": {
       req(p, "brand_name", "industry");
