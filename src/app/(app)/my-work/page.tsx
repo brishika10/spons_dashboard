@@ -66,7 +66,7 @@ export default function MyWork() {
                 </div>
                 <span className={cx("text-xs whitespace-nowrap", taskBucket(t, asOf) === "Overdue" && "text-red-600 font-medium")}>{fdate(t.due_date)}</span>
                 <PriorityChip p={t.priority} />
-                <span title={`Source: ${t.source}`} className="text-xs">{({ manual: "✎", interaction: "↩", ai: "✦", attention: "⚠" } as Record<string, string>)[t.source] ?? "•"}</span>
+                <span title={`Source: ${t.source}`} className="text-xs">{({ manual: "Manual", interaction: "Log", ai: "AI", attention: "Alert" } as Record<string, string>)[t.source] ?? "•"}</span>
                 <Menu items={[{ label: "Edit", onClick: () => openModal({ type: "task", task_id: t.task_id }) }, { label: "Change due date", onClick: () => { const d = prompt("New due date (YYYY-MM-DD)", t.due_date ?? asOf); if (d) act("update_task", { task_id: t.task_id, due_date: d }); } }, { label: "Reassign", hidden: !isLead, onClick: () => openDrawer({ type: "task", id: t.task_id }) }, { label: "Delete", danger: true, onClick: () => confirm("Delete task?") && act("delete_task", { task_id: t.task_id }, { toast: "Task deleted." }) }]} />
               </li>))}</ul> : <Empty text={tab === "overdue" ? "Nothing overdue." : "No tasks due."} action={<Btn size="sm" onClick={() => openModal({ type: "task" })}>+ Task</Btn>} />}
           </Card>
@@ -93,7 +93,7 @@ export default function MyWork() {
             {attention.length ? <ul className="space-y-2">{attention.map((i) => <li key={i.key} className={cx("border-l-4 pl-2 text-sm", i.severity === "High" ? "border-red-500" : i.severity === "Medium" ? "border-amber-500" : "border-gray-300")}><div className="text-xs text-gray-500">{i.type}</div><div>{i.headline}</div><div className="mt-1"><FixButtons item={i} compact /></div></li>)}</ul> : <Empty text="Nothing needs attention." />}
           </Card>
           <Card title="Recent activity on my brands">
-            <ul className="space-y-1.5">{feed.map((e, i) => <li key={i} className="text-sm flex gap-2"><span className="text-gray-400 w-4">{e.kind === "confirmed" ? "●" : e.kind === "lost" ? "✕" : e.kind === "stage" ? "▲" : "•"}</span><span className="flex-1">{e.brand_id ? <BrandLink id={e.brand_id} name={e.text} className="text-gray-800" /> : e.text}</span><span className="text-xs text-gray-400 whitespace-nowrap">{ago(e.at, asOf)}</span></li>)}</ul>
+            <ul className="space-y-1.5">{feed.map((e, i) => <li key={i} className="text-sm flex gap-2"><span className={cx("w-2 h-2 rounded-full mt-1.5 shrink-0", e.kind === "confirmed" ? "bg-emerald-500" : e.kind === "lost" ? "bg-red-500" : e.kind === "stage" ? "bg-sky-500" : "bg-gray-300")} /><span className="flex-1">{e.brand_id ? <BrandLink id={e.brand_id} name={e.text} className="text-gray-800" /> : e.text}</span><span className="text-xs text-gray-400 whitespace-nowrap">{ago(e.at, asOf)}</span></li>)}</ul>
             {!feed.length && <Empty text="No recent activity." />}
           </Card>
         </div>

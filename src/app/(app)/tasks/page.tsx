@@ -8,7 +8,7 @@ import { fdate } from "@/lib/format";
 import type { Task } from "@/lib/types";
 
 const BUCKETS = ["Overdue", "Today", "This week", "Later", "No date", "Done"];
-const SRC_ICON: Record<string, string> = { manual: "✎", interaction: "↩", ai: "✦", attention: "⚠" };
+const SRC_ICON: Record<string, string> = { manual: "Manual", interaction: "Log", ai: "AI", attention: "Alert" };
 
 export default function Tasks() {
   const { db, user, asOf, isLead, act, openModal, openDrawer } = useApp();

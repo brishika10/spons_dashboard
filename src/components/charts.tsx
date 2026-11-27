@@ -94,7 +94,7 @@ export function ReplyMix({ outcomes, optOuts }: { outcomes: { outcome: string; c
   return (
     <div>
       <div className="flex h-7 rounded overflow-hidden gap-[2px]">{outcomes.filter((o) => o.count).map((o) => <div key={o.outcome} title={`${o.outcome.replace("_", " ")}: ${o.count}`} style={{ width: `${(o.count / total) * 100}%`, background: colors[o.outcome] }} />)}</div>
-      <div className="flex flex-wrap gap-3 mt-2 text-xs text-gray-600">{outcomes.map((o) => <span key={o.outcome} className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: colors[o.outcome] }} />{o.outcome.replace("_", " ")} <b className="tabular">{o.count}</b> ({pct(o.count / total)})</span>)}<span className="flex items-center gap-1">⛔ opt-outs <b>{optOuts}</b></span></div>
+      <div className="flex flex-wrap gap-3 mt-2 text-xs text-gray-600">{outcomes.map((o) => <span key={o.outcome} className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: colors[o.outcome] }} />{o.outcome.replace("_", " ")} <b className="tabular">{o.count}</b> ({pct(o.count / total)})</span>)}<span className="flex items-center gap-1">Opt-outs <b>{optOuts}</b></span></div>
     </div>
   );
 }

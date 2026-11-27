@@ -35,9 +35,9 @@ export default function DealDetail({ params }: { params: Promise<{ id: string }>
           <select disabled={!editable} value="" onChange={(e) => e.target.value && openModal({ type: "move", opportunity_id: id, to: e.target.value })} className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm bg-white" title={editable ? "" : "Only the owner or lead can move this deal"}><option value="">Move stage…</option>{STAGES.filter((s) => s !== d.stage).map((s) => <option key={s} value={s}>{label(s)}</option>)}</select>
           <Btn onClick={() => openModal({ type: "task", prefill: { linked_type: "deal", linked_id: id, contact_id: d.primary_contact_id, title: `Follow up ${d.brand_name} deal` } })}>+ Task</Btn>
           <Btn onClick={() => openModal({ type: "log", prefill: { brand_id: d.brand_id, contact_id: d.primary_contact_id, sponsor_campaign_id: d.sponsor_campaign_id } })}>Log interaction</Btn>
-          <Btn variant="primary" onClick={() => askAI(`What is the status of the ${d.opportunity_name} deal (${id}) and what should we do next?`)}>✦ Ask AI about this deal</Btn>
+          <Btn variant="primary" onClick={() => askAI(`What is the status of the ${d.opportunity_name} deal (${id}) and what should we do next?`)}>Ask AI about this deal</Btn>
         </>} />
-      {!editable && <div className="text-xs text-gray-500 mb-3">🔒 Read only for you — this deal is owned by {d.owner_name}.</div>}
+      {!editable && <div className="text-xs text-gray-500 mb-3">Read only for you — this deal is owned by {d.owner_name}.</div>}
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
         <div className="xl:col-span-2 space-y-4">

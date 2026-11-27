@@ -86,7 +86,7 @@ export function Timeline({ brand_id }: { brand_id: string }) {
   const [f, setF] = useState("All");
   const [open, setOpen] = useState<string | null>(null);
   const events = brandTimeline(snap!, brand_id).filter((e) => FILTERS[f](e.kind));
-  const icon = (k: string) => ({ outreach_sent: "✉", delivered: "✓", replied: "↩", meeting_booked: "📅", meeting_held: "🤝", opt_out: "⛔", introduction_received: "🤝", web_inbound: "🌐", status: "◆", deal: "$", task: "☑", follow_up: "↻" }[k] ?? "•");
+  const dot = (k: string) => (["replied", "web_inbound", "introduction_received"].includes(k) ? "bg-emerald-500" : k.startsWith("meeting") ? "bg-sky-500" : k === "opt_out" ? "bg-gray-900" : k === "deal" ? "bg-violet-500" : k === "status" ? "bg-amber-500" : "bg-gray-300");
   return (
     <div>
       <div className="flex flex-wrap gap-1 mb-3">{Object.keys(FILTERS).map((k) => <button key={k} onClick={() => setF(k)} className={cx("px-2.5 py-0.5 rounded-full border text-xs", f === k ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-gray-600 border-gray-300")}>{k}</button>)}</div>
@@ -97,10 +97,10 @@ export function Timeline({ brand_id }: { brand_id: string }) {
           const ex = e.extra as Record<string, unknown> | undefined;
           return (
             <li key={key} className={cx("ml-4 mb-3", e.origin && "ml-8")}>
-              <span className="absolute -left-2.5 w-5 h-5 rounded-full bg-white border border-gray-300 text-[10px] flex items-center justify-center">{icon(e.kind)}</span>
+              <span className={cx("absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full ring-2 ring-white", dot(e.kind))} />
               <div className="cursor-pointer" onClick={() => setOpen(open === key ? null : key)}>
                 <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="font-medium">{e.origin ? "↳ " : ""}{label(e.title)}</span>
+                  <span className="font-medium">{label(e.title)}</span>
                   {e.outcome && <Chip color={outcomeColor(e.outcome)}>{label(e.outcome)}</Chip>}
                   {e.campaign_id && <Chip color="indigo">{db!.campaigns.find((c) => c.sponsor_campaign_id === e.campaign_id)?.campaign_name}</Chip>}
                   {e.channel && <span className="text-xs text-gray-400">{e.channel}</span>}

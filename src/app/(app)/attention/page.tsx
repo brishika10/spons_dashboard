@@ -29,7 +29,7 @@ export default function Attention() {
       <PageHeader title="Needs Attention" sub={`${active.length} items need action as of ${fdate(asOf)}`} right={<>
         <Select value={owner} onChange={setOwner} placeholder="All owners" options={db!.team.map((t) => ({ value: t.owner_id, label: t.owner_name }))} />
         <Select value={type} onChange={setType} placeholder="All types" options={types.map((t) => ({ value: t, label: t }))} />
-        <Btn variant="primary" onClick={() => askAI("What should we focus on first and why?")}>✦ Ask AI to prioritise</Btn>
+        <Btn variant="primary" onClick={() => askAI("What should we focus on first and why?")}>Ask AI to prioritise</Btn>
         {isLead && <Btn onClick={() => openModal({ type: "settings" })}>Thresholds</Btn>}
       </>} />
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
@@ -60,12 +60,21 @@ export default function Attention() {
         </div>
         <div className="space-y-4">
           <Card title="Campaign flags">
-            <table className="w-full text-sm"><thead className="text-xs text-gray-500"><tr><th className="text-left">Campaign</th><th>Fin.</th><th>Win vs team</th><th>Reply vs team</th><th>Flag</th><th /></tr></thead>
-              <tbody>{s.campaignRows.map((c) => <tr key={c.sponsor_campaign_id} className="border-t" title={`${c.flag}: ${c.flag_reason}`}>
-                <td className="py-1.5 pr-1"><CampaignLink id={c.sponsor_campaign_id} /></td><td className="text-center tabular">{c.finished}</td>
-                <td className="text-center tabular text-xs">{pct(c.win_rate)} / {pct(s.teamWinRate)}</td><td className="text-center tabular text-xs">{pct(c.reply_rate)} / {pct(s.teamReplyRate)}</td>
-                <td><FlagChip flag={c.flag} reason={c.flag_reason} /></td>
-                <td><Btn size="sm" variant="ghost" onClick={() => openModal({ type: "campaign", sponsor_campaign_id: c.sponsor_campaign_id, tab: "decision" })}>Decide</Btn></td></tr>)}</tbody></table>
+            <div className="text-xs text-gray-500 mb-2">Team average: win rate {pct(s.teamWinRate)} · reply rate {pct(s.teamReplyRate)}</div>
+            <ul className="divide-y divide-gray-100">
+              {s.campaignRows.map((c) => (
+                <li key={c.sponsor_campaign_id} className="py-2.5" title={`${c.flag}: ${c.flag_reason}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <CampaignLink id={c.sponsor_campaign_id} className="text-sm font-medium min-w-0" />
+                    <FlagChip flag={c.flag} reason={c.flag_reason} />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 mt-1">
+                    <span className="text-xs text-gray-500 tabular">Win {pct(c.win_rate)} · Reply {pct(c.reply_rate)} · {c.deals_opened} deals, {c.finished} finished</span>
+                    <button className="text-xs text-indigo-700 hover:underline shrink-0" onClick={() => openModal({ type: "campaign", sponsor_campaign_id: c.sponsor_campaign_id, tab: "decision" })}>Decide</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
             <p className="text-[11px] text-gray-400 mt-2">Flags are suggestions; a person records the decision. Hover a row for the rule and numbers.</p>
           </Card>
           <Card title="Team workload">

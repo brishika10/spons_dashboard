@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { Home, BarChart3, AlertTriangle, Megaphone, Columns3, Building2, CheckSquare, Bell, type LucideIcon } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useApp, MIN_DATE, MAX_DATE } from "./AppContext";
 import { Avatar, Btn, cx } from "./ui";
@@ -10,15 +11,14 @@ import Modals from "./Modals";
 import Drawers from "./Drawers";
 import ChatPanel from "./ChatPanel";
 
-const NAV = [
-  { href: "/my-work", label: "My Work", icon: "⌂" },
-  { href: "/tracker", label: "Live Sponsor Tracker", icon: "🏆" },
-  { href: "/overview", label: "Overview", icon: "📈" },
-  { href: "/attention", label: "Needs Attention", icon: "⚠", badge: "attention" },
-  { href: "/campaigns", label: "Campaigns", icon: "📣" },
-  { href: "/pipeline", label: "Pipeline", icon: "▥" },
-  { href: "/brands", label: "Brands", icon: "🏢" },
-  { href: "/tasks", label: "Tasks", icon: "☑", badge: "tasks" },
+const NAV: { href: string; label: string; icon: LucideIcon; badge?: string }[] = [
+  { href: "/my-work", label: "My Work", icon: Home },
+  { href: "/overview", label: "Overview", icon: BarChart3 },
+  { href: "/attention", label: "Needs Attention", icon: AlertTriangle, badge: "attention" },
+  { href: "/campaigns", label: "Campaigns", icon: Megaphone },
+  { href: "/pipeline", label: "Pipeline", icon: Columns3 },
+  { href: "/brands", label: "Brands", icon: Building2 },
+  { href: "/tasks", label: "Tasks", icon: CheckSquare, badge: "tasks" },
 ];
 
 export function useAttention() {
@@ -39,7 +39,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <TopBar />
       <div className="flex flex-1 min-h-0">
         <Sidebar collapsed={collapsed} setCollapsed={setCollapsed} />
-        <main className={cx("flex-1 min-w-0 px-6 py-5 transition-all", chatOpen && "xl:mr-[400px]")}>
+        <main className="flex-1 min-w-0 px-6 py-5">
           {loading || !db || !snap ? <div className="space-y-4"><div className="skeleton h-8 w-72" /><div className="grid grid-cols-4 gap-4">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-24" />)}</div><div className="skeleton h-72" /></div> : children}
         </main>
       </div>
@@ -84,13 +84,10 @@ function TopBar() {
         <span className="text-xs text-gray-500 hidden xl:inline">Data as of {fdate(asOf)}, end of day IST</span>
       </div>
       <GlobalSearch />
-      <Btn variant="primary" size="sm" onClick={() => openModal({ type: "log" })}>+ Log interaction</Btn>
-      <Btn size="sm" onClick={() => openModal({ type: "task" })}>+ Task</Btn>
       <div className="relative">
-        <button onClick={() => setBell(!bell)} className="relative px-2 py-1 rounded hover:bg-gray-100" title="Overdue tasks and follow-ups due">🔔{bellItems.length > 0 && <span className="absolute -top-0.5 -right-0.5 bg-red-600 text-white text-[10px] rounded-full min-w-4 h-4 px-1 flex items-center justify-center">{bellItems.length}</span>}</button>
+        <button onClick={() => setBell(!bell)} className="relative p-1.5 rounded-lg hover:bg-gray-100 text-gray-600" title="Overdue tasks and follow-ups due"><Bell size={18} strokeWidth={1.75} />{bellItems.length > 0 && <span className="absolute -top-0.5 -right-0.5 bg-red-600 text-white text-[10px] rounded-full min-w-4 h-4 px-1 flex items-center justify-center">{bellItems.length}</span>}</button>
         {bell && <div className="absolute right-0 mt-2 w-80 bg-white border rounded-lg shadow-lg z-40 max-h-96 overflow-y-auto" onMouseLeave={() => setBell(false)}>{bellItems.length ? bellItems.map((b, i) => <button key={i} onClick={() => { b.go(); setBell(false); }} className={cx("block w-full text-left px-3 py-2 text-sm hover:bg-gray-50 border-b", b.tone)}>{b.text}</button>) : <div className="p-4 text-sm text-gray-500">Nothing overdue or due today.</div>}</div>}
       </div>
-      <Btn size="sm" variant={chatOpen ? "primary" : "default"} onClick={() => setChatOpen(!chatOpen)}>✦ Ask AI</Btn>
       <div className="relative">
         <button onClick={() => setMenu(!menu)} className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-lg hover:bg-gray-100"><Avatar name={user!.name} size={26} /><span className="text-left hidden md:block leading-tight"><span className="block text-sm font-medium">{user!.name}</span><span className="block text-[11px] text-gray-500 capitalize">{user!.role}</span></span></button>
         {menu && (
@@ -155,7 +152,7 @@ function Sidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed
           const badge = n.badge === "attention" ? attention.length : n.badge === "tasks" ? myOpen : 0;
           return (
             <Link key={n.href} href={href(n.href)} title={n.label} className={cx("flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm", active ? "bg-indigo-50 text-indigo-700 font-medium" : "text-gray-700 hover:bg-gray-50")}>
-              <span className="w-5 text-center">{n.icon}</span>
+              <n.icon size={17} strokeWidth={1.75} className="shrink-0" />
               {!collapsed && <span className="flex-1">{n.label}</span>}
               {!collapsed && badge > 0 && <span className={cx("text-[11px] rounded-full px-1.5 min-w-5 text-center", n.badge === "attention" ? "bg-red-600 text-white" : "bg-gray-200 text-gray-700")}>{badge}</span>}
             </Link>
