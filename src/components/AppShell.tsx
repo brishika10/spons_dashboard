@@ -65,7 +65,6 @@ function TopBar() {
     return out;
   }, [snap, db, asOf, isLead, myId, openDrawer, router, href]);
 
-  const logout = async () => { await fetch("/api/auth/logout", { method: "POST" }); window.location.href = "/login"; };
   const reset = async () => {
     if (!confirm("Reset to original data? This deletes every record entered in the app (interactions, tasks, deal changes, decisions) and restores the dataset.")) return;
     const r = await fetch("/api/reset", { method: "POST" });
@@ -90,11 +89,9 @@ function TopBar() {
         <button onClick={() => setMenu(!menu)} className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-lg hover:bg-gray-100"><Avatar name={user!.name} size={26} /><span className="text-left hidden md:block leading-tight"><span className="block text-sm font-medium">{user!.name}</span><span className="block text-[11px] text-gray-500 capitalize">{user!.role}</span></span></button>
         {menu && (
           <div className="absolute right-0 mt-2 w-56 bg-white border rounded-lg shadow-lg z-40 py-1 text-sm" onMouseLeave={() => setMenu(false)}>
-            <div className="px-3 py-2 text-xs text-gray-500 border-b">{user!.email}<br />{user!.owner_id ? `Team id ${user!.owner_id}` : "Lead account (not in dataset)"}</div>
-            <button onClick={logout} className="block w-full text-left px-3 py-2 hover:bg-gray-50">Switch user (demo)</button>
+            <div className="px-3 py-2 text-xs text-gray-500 border-b">{user!.email}<br />{user!.owner_id ? `Team id ${user!.owner_id}` : "Lead account (not in dataset)"}<br /><span className="text-indigo-600">Assignment prepared for Devansh Agrawal</span></div>
             {isLead && <button onClick={() => { openModal({ type: "settings" }); setMenu(false); }} className="block w-full text-left px-3 py-2 hover:bg-gray-50">Attention thresholds</button>}
             {isLead && <button onClick={reset} className="block w-full text-left px-3 py-2 hover:bg-gray-50 text-red-600">Reset to original data</button>}
-            <button onClick={logout} className="block w-full text-left px-3 py-2 hover:bg-gray-50">Log out</button>
           </div>
         )}
       </div>

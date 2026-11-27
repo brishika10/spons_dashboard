@@ -2,17 +2,11 @@
 
 Submission for the RISA Labs Growth APM assignment, **Challenge B: Sponsorship Growth**: CampusFest 2025, Mumbai.
 
-**Live app:** _add Vercel link here_ · **Demo password for every account:** `campusfest`
+Prepared for **Devansh Agrawal**.
 
-| Account | Email | Role |
-|---|---|---|
-| Riya Kapoor (T01) | riya@campusfest.in | Member |
-| Kabir Shah (T02) | kabir@campusfest.in | Member |
-| Meera Iyer (T03) | meera@campusfest.in | Member |
-| Nisha Rao (T05) | nisha@campusfest.in | Member |
-| Team Lead | lead@campusfest.in | Lead (can reassign and reset data) |
+**Live app:** _add Vercel link here_ · No login needed: the app opens directly as **Devansh Agrawal (Lead)**, who can see the whole team, reassign work and reset data.
 
-The login page has one-click buttons for each account.
+Team members in the dataset: Riya Kapoor (T01), Kabir Shah (T02), Meera Iyer (T03), Nisha Rao (T05).
 
 ---
 

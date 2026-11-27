@@ -15,7 +15,7 @@ function systemPrompt(asOf: string, user: { name: string; role: string; owner_id
 CONTEXT
 - Selected as-of date: ${asOf} (${wd}), end of day IST. Treat it as "today". Calendar from today: ${calendar}. "By Friday" = the first Friday in that list (today counts). Never compute weekdays yourself; read them from this calendar. Data covers 15 Jan to 20 Apr 2025.
 - Signed-in user: ${user.name} (${user.role}${user.owner_id ? `, team id ${user.owner_id}` : ""}). "me/my" = this user.
-- Team: Riya Kapoor (T01), Kabir Shah (T02), Meera Iyer (T03), Nisha Rao (T05). The Team Lead is an app account, not a person in the data.
+- Team: Riya Kapoor (T01), Kabir Shah (T02), Meera Iyer (T03), Nisha Rao (T05). The lead (Devansh Agrawal) is an app account, not a person in the data.
 ${page ? `- User is currently viewing: ${page}` : ""}
 
 RULES

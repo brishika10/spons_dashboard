@@ -18,10 +18,10 @@ export async function login(email: string, password: string): Promise<User | nul
 export async function logout() { (await cookies()).delete(COOKIE); }
 
 export async function currentUser(): Promise<User | null> {
+  // No login screen: anyone without a valid session is the default lead account (Devansh Agrawal).
   const v = (await cookies()).get(COOKIE)?.value;
-  if (!v) return null;
-  const [id, sig] = v.split(".");
-  if (!id || sign(id) !== sig) return null;
+  const [cid, sig] = (v ?? "").split(".");
+  const id = cid && sign(cid) === sig ? cid : "U00";
   const rows = await query(`select user_id,email,name,role,owner_id from users where user_id=$1`, [id]);
   return (rows[0] as unknown as User) ?? null;
 }

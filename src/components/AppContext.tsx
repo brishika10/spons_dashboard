@@ -44,7 +44,7 @@ interface Ctx {
 const AppCtx = createContext<Ctx | null>(null);
 export const useApp = () => { const c = useContext(AppCtx); if (!c) throw new Error("useApp outside provider"); return c; };
 
-const fetcher = (u: string) => fetch(u).then(async (r) => { if (r.status === 401) { window.location.href = "/login"; throw new Error("auth"); } return r.json(); });
+const fetcher = (u: string) => fetch(u).then(async (r) => { return r.json(); });
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -57,7 +57,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const { data, mutate: mutateData, isLoading } = useSWR<{ db: DB; version: number }>(me?.user ? "/api/data" : null, fetcher, { revalidateOnFocus: true });
   const db = data?.db ?? null;
   const version = data?.version ?? 0;
-  useEffect(() => { if (me && !me.user) router.replace("/login"); }, [me, router]);
 
   // live updates: poll a cheap version counter; refetch data only when something changed (any user, any tab)
   const verRef = useRef(version); verRef.current = version;

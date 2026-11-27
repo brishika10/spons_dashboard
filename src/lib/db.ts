@@ -70,7 +70,7 @@ export const DEMO_USERS = [
   { user_id: "U02", email: "kabir@campusfest.in", name: "Kabir Shah", role: "member", owner_id: "T02" },
   { user_id: "U03", email: "meera@campusfest.in", name: "Meera Iyer", role: "member", owner_id: "T03" },
   { user_id: "U05", email: "nisha@campusfest.in", name: "Nisha Rao", role: "member", owner_id: "T05" },
-  { user_id: "U00", email: "lead@campusfest.in", name: "Team Lead", role: "lead", owner_id: null },
+  { user_id: "U00", email: "devansh@campusfest.in", name: "Devansh Agrawal", role: "lead", owner_id: null },
 ];
 export const DEMO_PASSWORD = "campusfest";
 const DEFAULT_SETTINGS = { stall_days: "10", hot_lead_days: "3", overload_factor: "1.5", min_finished_deals: "5" };
@@ -101,6 +101,7 @@ async function ensureSchema(c: Conn) {
   await c.exec(APP_DDL);
   // Contact details captured in the app (not in the source dataset)
   await c.exec(`alter table sponsor_contacts add column if not exists phone text; alter table sponsor_contacts add column if not exists email text; alter table sponsor_contacts add column if not exists linkedin text; alter table sponsor_contacts add column if not exists other_details text;`);
+  await c.query(`update users set name='Devansh Agrawal', email='devansh@campusfest.in' where user_id='U00'`);
   const seeded = await c.query(`select value from meta where key='seeded'`);
   if (seeded.length) return;
   await c.tx(async (q) => {

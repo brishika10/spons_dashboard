@@ -26,7 +26,7 @@ export default function MyWork() {
   const shown = tasks.filter((t) => { const b = taskBucket(t, asOf); return tab === "overdue" ? b === "Overdue" : tab === "today" ? b === "Today" : tab === "week" ? ["Today", "This week"].includes(b) : true; }).sort((a, b) => ((a.due_date ?? "9") < (b.due_date ?? "9") ? -1 : 1));
   const hour = +new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(11, 13);
   const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const who = isLead ? (viewing ? s.teamName(viewing).split(" ")[0] : "Team Lead") : user!.name.split(" ")[0];
+  const who = isLead ? (viewing ? s.teamName(viewing).split(" ")[0] : user!.name.split(" ")[0]) : user!.name.split(" ")[0];
 
   const contactToday = useMemo(() => {
     const out: { contact_id: string; brand_id: string; reason: string; last?: (typeof s.interactions)[number]; overdue: boolean }[] = [];
