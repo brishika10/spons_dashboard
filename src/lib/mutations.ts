@@ -107,9 +107,9 @@ export async function mutate(user: User, action: string, p: P, asOf: string): Pr
       req(p, "brand_name", "industry");
       const owner = isLead(user) ? str(p.owner_id) ?? me : me;
       if (!owner) throw new MutationError("Owner required");
-      const id = rid("UB");
+      const id = rid("UB"); const ownerName = await teamName(owner);
       await tx(async (q) => {
-        await q(`insert into brands (brand_id, brand_name, industry, owner_name, owner_id, created_at, source, created_by, updated_at) values ($1,$2,$3,$4,$5,$6,'user',$7,$8)`, [id, p.brand_name, p.industry, await teamName(owner), owner, now, user.user_id, realNow()]);
+        await q(`insert into brands (brand_id, brand_name, industry, owner_name, owner_id, created_at, source, created_by, updated_at) values ($1,$2,$3,$4,$5,$6,'user',$7,$8)`, [id, p.brand_name, p.industry, ownerName, owner, now, user.user_id, realNow()]);
         await q(`insert into brand_qualification (history_id, brand_name, qualification_status, reason, source_campaign_name, effective_at, brand_id, sponsor_campaign_id, source, created_by, updated_at) values ($1,$2,'unreviewed','Brand added in app; fit not assessed.',null,$3,$4,null,'user',$5,$6)`, [rid("UBQ"), p.brand_name, now, id, user.user_id, realNow()]);
       });
       return { brand_id: id };
@@ -127,7 +127,8 @@ export async function mutate(user: User, action: string, p: P, asOf: string): Pr
     case "reassign_brand": {
       if (!isLead(user)) throw new MutationError("Only the lead can reassign owners", 403);
       req(p, "brand_id", "owner_id");
-      await tx(async (q) => { await q(`update brands set owner_id=$2, owner_name=$3, updated_at=$4 where brand_id=$1`, [p.brand_id, p.owner_id, await teamName(String(p.owner_id)), realNow()]); });
+      const ownerName = await teamName(String(p.owner_id));
+      await tx(async (q) => { await q(`update brands set owner_id=$2, owner_name=$3, updated_at=$4 where brand_id=$1`, [p.brand_id, p.owner_id, ownerName, realNow()]); });
       return { ok: true };
     }
 
@@ -143,9 +144,10 @@ export async function mutate(user: User, action: string, p: P, asOf: string): Pr
       if (!b || !camp) throw new MutationError("Unknown brand or campaign");
       const id = rid("UO"); const name = `${b.brand_name} festival partnership`;
       const confirmed = stage === "partner_confirmed" ? Number(p.confirmed_value_inr ?? p.proposed_value_inr) : 0;
+      const ownerName = await teamName(owner);
       await tx(async (q) => {
         await q(`insert into partner_opportunities values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'user',$11,$12)`, [id, name, b.brand_name, contact?.contact_name ?? null, camp.campaign_name, str(p.support_type) ?? "cash", now, p.brand_id, str(p.primary_contact_id), p.sponsor_campaign_id, user.user_id, realNow()]);
-        await q(`insert into opportunity_history values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'user',$13,$14)`, [rid("UOH"), name, b.brand_name, stage, Number(p.proposed_value_inr), confirmed, await teamName(owner), now, id, p.brand_id, owner, str(p.note), user.user_id, realNow()]);
+        await q(`insert into opportunity_history values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'user',$13,$14)`, [rid("UOH"), name, b.brand_name, stage, Number(p.proposed_value_inr), confirmed, ownerName, now, id, p.brand_id, owner, str(p.note), user.user_id, realNow()]);
       });
       return { opportunity_id: id };
     }
@@ -161,9 +163,9 @@ export async function mutate(user: User, action: string, p: P, asOf: string): Pr
       let confirmed = 0;
       if (stage === "partner_confirmed") confirmed = p.confirmed_value_inr != null && p.confirmed_value_inr !== "" ? Number(p.confirmed_value_inr) : last.stage === "partner_confirmed" ? Number(last.confirmed_value_inr) : proposed;
       if (proposed < 0 || confirmed < 0) throw new MutationError("Values must be positive");
-      const id = rid("UOH");
+      const id = rid("UOH"); const ownerName = await teamName(newOwner);
       await tx(async (q) => {
-        await q(`insert into opportunity_history values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'user',$13,$14)`, [id, last.opportunity_name, last.brand_name, stage, proposed, confirmed, await teamName(newOwner), after(now, last.effective_at as string), p.opportunity_id, last.brand_id, newOwner, str(p.note), user.user_id, realNow()]);
+        await q(`insert into opportunity_history values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'user',$13,$14)`, [id, last.opportunity_name, last.brand_name, stage, proposed, confirmed, ownerName, after(now, last.effective_at as string), p.opportunity_id, last.brand_id, newOwner, str(p.note), user.user_id, realNow()]);
         if (p.note) await q(`insert into deal_notes values ($1,$2,$3,$4,$5)`, [rid("N"), p.opportunity_id, user.user_id, `${last.stage !== stage ? `[${last.stage} → ${stage}] ` : ""}${p.note}`, now]);
       });
       return { history_id: id, from: last.stage, to: stage };
@@ -182,7 +184,7 @@ export async function mutate(user: User, action: string, p: P, asOf: string): Pr
       if (!isLead(user) && owner !== me) throw new MutationError("Members can only assign tasks to themselves", 403);
       const id = rid("TASK");
       await tx(async (q) => {
-        await q(`insert into tasks values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,null)`, [id, p.title, str(p.description), str(p.linked_type), str(p.linked_id), str(p.contact_id), owner, p.due_date, str(p.priority) ?? "Medium", str(p.status) ?? "To do", str(p.source) ?? "manual", user.user_id, now]);
+        await q(`insert into tasks values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,null)`, [id, p.title, str(p.description), str(p.linked_type), str(p.linked_id), str(p.contact_id), owner, p.due_date, str(p.priority) ?? "Medium", str(p.status) ?? "To do", str(p.source) ?? "manual", user.user_id, now]);
         await q(`insert into task_comments values ($1,$2,$3,$4,$5,'activity')`, [rid("C"), id, user.user_id, `Created${p.source === "ai" ? " by AI copilot (confirmed by user)" : ""}`, now]);
       });
       return { task_id: id };
@@ -224,9 +226,9 @@ export async function mutate(user: User, action: string, p: P, asOf: string): Pr
       req(p, "campaign_name", "channel");
       const owner = isLead(user) ? str(p.owner_id) ?? me : me;
       if (!owner) throw new MutationError("Owner required");
-      const id = rid("USC");
+      const id = rid("USC"); const ownerName = await teamName(owner);
       await tx(async (q) => {
-        await q(`insert into sponsor_campaigns values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'user',$11,$12)`, [id, p.campaign_name, p.channel, str(p.objective), str(p.audience), await teamName(owner), owner, str(p.planned_start_at), str(p.planned_end_at), now, user.user_id, realNow()]);
+        await q(`insert into sponsor_campaigns values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'user',$11,$12)`, [id, p.campaign_name, p.channel, str(p.objective), str(p.audience), ownerName, owner, str(p.planned_start_at), str(p.planned_end_at), now, user.user_id, realNow()]);
         await q(`insert into campaign_status values ($1,$2,$3,$4)`, [id, str(p.status) ?? "Active", user.user_id, now]);
       });
       return { sponsor_campaign_id: id };
@@ -237,10 +239,10 @@ export async function mutate(user: User, action: string, p: P, asOf: string): Pr
       if (!c) throw new MutationError("Campaign not found", 404);
       if (!isLead(user) && c.owner_id !== me) throw new MutationError("Members can only edit their own campaigns", 403);
       if (p.owner_id && p.owner_id !== c.owner_id && !isLead(user)) throw new MutationError("Only the lead can reassign owners", 403);
-      const owner = str(p.owner_id) ?? (c.owner_id as string);
+      const owner = str(p.owner_id) ?? (c.owner_id as string); const ownerName = await teamName(owner);
       await tx(async (q) => {
         await q(`update sponsor_campaigns set campaign_name=$2, channel=$3, objective=$4, audience=$5, owner_id=$6, owner_name=$7, planned_start_at=$8, planned_end_at=$9, updated_at=$10 where sponsor_campaign_id=$1`,
-          [p.sponsor_campaign_id, str(p.campaign_name) ?? c.campaign_name, str(p.channel) ?? c.channel, str(p.objective) ?? c.objective, str(p.audience) ?? c.audience, owner, await teamName(owner), str(p.planned_start_at) ?? c.planned_start_at, str(p.planned_end_at) ?? c.planned_end_at, realNow()]);
+          [p.sponsor_campaign_id, str(p.campaign_name) ?? c.campaign_name, str(p.channel) ?? c.channel, str(p.objective) ?? c.objective, str(p.audience) ?? c.audience, owner, ownerName, str(p.planned_start_at) ?? c.planned_start_at, str(p.planned_end_at) ?? c.planned_end_at, realNow()]);
         if (p.status) await q(`insert into campaign_status values ($1,$2,$3,$4) on conflict (sponsor_campaign_id) do update set status=$2, updated_by=$3, updated_at=$4`, [p.sponsor_campaign_id, p.status, user.user_id, now]);
       });
       return { ok: true };

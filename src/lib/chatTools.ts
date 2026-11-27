@@ -67,7 +67,7 @@ export const TOOL_DEFS = [
   { name: "get_brand_timeline", description: "All interactions, notes, qualification changes, deal changes and tasks for one brand, plus its contacts.", parameters: S({ ...asOfP, brand: { type: "string" } }, ["brand"]) },
   { name: "list_tasks", description: "Tasks with owner, due date, status, priority, linked record. Overdue/today are relative to the as-of date.", parameters: S({ owner: { type: "string" }, status: { type: "string", enum: ["open", "done", "all"] }, due: { type: "string", enum: ["overdue", "today", "this_week", "any"] }, linked: { type: "string", description: "brand/deal/campaign name or id" } }) },
   { name: "get_attention_items", description: "Ranked Needs Attention list (behind target, stalled deals, hot leads not followed up, qualified with no deal, overdue tasks/follow-ups, weak campaigns, overloaded owners, do-not-contact).", parameters: S({ ...asOfP, owner: { type: "string" }, type: { type: "string" } }) },
-  { name: "get_campaign_flags", description: "Scale/Change/Stop(review)/Too early flags per campaign with the rule and numbers vs team averages, plus recorded decisions.", parameters: S({ ...asOfP }) },
+  { name: "get_campaign_flags", description: "Scale/Change/Stop(review)/Too early flags per campaign with the rule and numbers vs team averages, recorded decisions, and a precomputed weakest campaign + ranking (use it for weakest/strongest questions).", parameters: S({ ...asOfP }) },
   { name: "compare", description: "Compare KPIs between two dates (A and B), returning values and change.", parameters: S({ as_of_a: { type: "string" }, as_of_b: { type: "string" }, metric: { type: "string", description: "optional KPI name; omit for all" } }, ["as_of_a", "as_of_b"]) },
   { name: "get_trend", description: "Cumulative confirmed partnerships and value over time (weekly points), plus weekly outreach/replies/meetings and reply outcome mix.", parameters: S({ ...asOfP }) },
   { name: "search_records", description: "Find brands, contacts, deals, campaigns or team members by name. Use when a name is ambiguous.", parameters: S({ query: { type: "string" } }, ["query"]) },
@@ -91,7 +91,10 @@ export function runTool(ctx: ToolCtx, name: string, a: Record<string, unknown>):
   switch (name) {
     case "get_kpis": {
       const k = s.kpis;
-      return { result: { ...k, win_rate_pct: pct(k.win_rate), partnerships_progress_pct: pct(k.partnerships_progress), qualified_progress_pct: pct(k.qualified_progress), team_reply_rate_pct: pct(k.team_reply_rate),
+      const pace_explanation = k.partnership_gap === 0 ? "Goal reached." : k.required_pace_per_week == null
+        ? `Fest has started; ${k.partnership_gap} partnerships short of goal.`
+        : `Need ${k.partnership_gap} more confirmations in ${k.days_to_fest} day(s) until fest start = ${k.required_pace_per_week.toFixed(1)} per week required (gap / (days/7)). Actual pace over the last 14 days: ${k.confirmations_last_14_days} confirmations = ${k.current_pace_per_week.toFixed(1)} per week.`;
+      return { result: { pace_explanation, ...k, win_rate_pct: pct(k.win_rate), partnerships_progress_pct: pct(k.partnerships_progress), qualified_progress_pct: pct(k.qualified_progress), team_reply_rate_pct: pct(k.team_reply_rate),
         formulas: { win_rate: "confirmed / (confirmed + lost + withdrawn)", required_pace: "gap / (days to fest start / 7)", current_pace: "confirmations in last 14 days / 2", projection: "confirmed + Σ open deals × source-campaign confirmation rate", avg_deal: "confirmed value / confirmed deals" },
         projection_detail: s.projectionRows.map((r) => ({ ...r, rate: Math.round(r.rate * 100) / 100 })) }, evidence: ev(`opportunity history (${s.deals.length} deals), brand qualification (${s.brands.length} brands), targets (${k.target_version})`) };
     }
@@ -170,7 +173,15 @@ export function runTool(ctx: ToolCtx, name: string, a: Record<string, unknown>):
       return { result: { count: items.length, counts_by_type: counts, items: items.slice(0, 30).map((i) => ({ ...i, owner: i.owner_id ? s.teamName(i.owner_id) : "Team" })), thresholds: s.settings }, evidence: ev(`Needs Attention rules, ${items.length} items`) };
     }
     case "get_campaign_flags": {
-      return { result: { team_reply_rate_pct: pct(s.teamReplyRate), team_win_rate_pct: pct(s.teamWinRate), min_deals: s.settings.min_finished_deals,
+      // Deterministic ranking so "weakest/strongest" never depends on the model's reading of the table.
+      const sev: Record<string, number> = { "Stop (review)": 0, Change: 1, "Too early": 2, "No flag": 3, Scale: 4 };
+      const ranked = [...s.campaignRows].sort((a, b) => sev[a.flag] - sev[b.flag] || (a.confirmed === 0 && b.confirmed === 0 ? b.deals_opened - a.deals_opened : (a.win_rate ?? 1) - (b.win_rate ?? 1)) || (a.reply_rate ?? 0) - (b.reply_rate ?? 0));
+      const best = [...s.campaignRows].sort((a, b) => b.rs_won - a.rs_won || (b.win_rate ?? 0) - (a.win_rate ?? 0));
+      const w = ranked[0];
+      return { result: {
+        weakest: { campaign: w.campaign_name, url: `/campaigns/${w.sponsor_campaign_id}`, why: `${w.flag}: ${w.flag_reason} Reply rate ${pct(w.reply_rate)}% vs team ${pct(s.teamReplyRate)}%.`, ranking_rule: "Stop flags first; among 0-win campaigns the one with the most deals opened; then lowest win rate, then lowest reply rate." },
+        weakest_to_strongest: ranked.map((c) => c.campaign_name), strongest_by_rs_won: best[0].campaign_name,
+        team_reply_rate_pct: pct(s.teamReplyRate), team_win_rate_pct: pct(s.teamWinRate), min_deals: s.settings.min_finished_deals,
         rules: "Check order: Too early (< min deals opened) → Stop (review) (≥ min deals opened and 0 won, or reply rate < 0.5× team) → Change (reply ≥ team, win < team) → Scale (≥ min finished and win ≥ team). Flags are suggestions; a person decides.",
         campaigns: s.campaignRows.map((c) => ({ campaign: c.campaign_name, id: c.sponsor_campaign_id, url: `/campaigns/${c.sponsor_campaign_id}`, owner: c.owner_name, status: c.status, flag: c.flag, reason: c.flag_reason, brands_reached: c.brands_reached, reply_rate_pct: pct(c.reply_rate), deals_opened: c.deals_opened, confirmed: c.confirmed, finished: c.finished, open: c.open, win_rate_pct: pct(c.win_rate), rs_won: c.rs_won, confirmed_per_10_reached: c.confirmed_per_10_reached == null ? null : Math.round(c.confirmed_per_10_reached * 100) / 100, decisions: c.decisions.map((d) => `${d.decision} on ${dateOf(d.decided_at)} by ${s.db.users.find((u) => u.user_id === d.decided_by)?.name ?? d.decided_by}: ${d.reason}`) })) }, evidence: ev("campaign flags from interactions + originating-campaign deals") };
     }

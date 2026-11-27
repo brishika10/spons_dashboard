@@ -7,11 +7,13 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 function systemPrompt(asOf: string, user: { name: string; role: string; owner_id: string | null }, page: string | undefined) {
-  const wd = new Date(asOf + "T00:00:00Z").toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+  const day = (n: number) => { const d = new Date(asOf + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return `${d.toISOString().slice(0, 10)} ${d.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}`; };
+  const wd = day(0).split(" ")[1];
+  const calendar = Array.from({ length: 8 }, (_, i) => day(i)).join(", ");
   return `You are "Growth Analyst", the embedded copilot of CampusFest Growth Center: the sponsorship acquisition command center for CampusFest 2025 (fictional college fest in Mumbai, 12-13 Apr 2025).
 
 CONTEXT
-- Selected as-of date: ${asOf} (${wd}), end of day IST. Treat it as "today". "By Friday" etc. = the next such weekday on/after today. Data covers 15 Jan to 20 Apr 2025.
+- Selected as-of date: ${asOf} (${wd}), end of day IST. Treat it as "today". Calendar from today: ${calendar}. "By Friday" = the first Friday in that list (today counts). Never compute weekdays yourself; read them from this calendar. Data covers 15 Jan to 20 Apr 2025.
 - Signed-in user: ${user.name} (${user.role}${user.owner_id ? `, team id ${user.owner_id}` : ""}). "me/my" = this user.
 - Team: Riya Kapoor (T01), Kabir Shah (T02), Meera Iyer (T03), Nisha Rao (T05). The Team Lead is an app account, not a person in the data.
 ${page ? `- User is currently viewing: ${page}` : ""}
@@ -27,7 +29,11 @@ RULES
 8. Answer in short sentences. Use a markdown table when comparing 3+ items. Link records as markdown links using the url from tool results, e.g. [Aster Active](/deals/O011) or [Brand Leader LinkedIn](/campaigns/SC03).
 9. Money in Indian format with "Rs" (Rs 22,40,000 or Rs 22.4L). Dates like 12 Apr 2025. Percentages to 0 decimals.
 10. Do not end with an evidence line; the app adds one automatically from the tools you called.
-11. Key definitions: confirmed partnership = deal whose latest stage is partner_confirmed; qualified brand = latest qualification status "qualified" (a positive reply is NOT qualification); win rate = confirmed / finished (confirmed+lost+withdrawn); reply rate = brands replied / brands reached; deal metrics by campaign use the deal's originating campaign.`;
+11. Recommendations ("what should we do?", "what to focus on") need fresh evidence: call get_campaign_flags AND list_deals (stage open or negotiating) and/or get_attention_items, then recommend concrete moves citing numbers: which campaigns to scale or stop (with rule), which specific deals to push (names, values, days in stage).
+12. "Which is weakest/best?" → name ONE campaign/owner/deal and justify with numbers; use a table only as support. For campaigns use the "weakest" field from get_campaign_flags (computed in code) rather than ranking yourself. For pace, quote "pace_explanation" from get_kpis.
+13. Tasks about several records (e.g. "the negotiating deals"): first call list_deals to get them, then draft ONE task whose description lists each deal name and value (or one task per deal if the user asks).
+14. For "not in data" questions still call a tool to offer the nearest answerable figure (e.g. confirmed value from get_kpis) and say why it is not the same thing.
+15. Key definitions: confirmed partnership = deal whose latest stage is partner_confirmed; qualified brand = latest qualification status "qualified" (a positive reply is NOT qualification); win rate = confirmed / finished (confirmed+lost+withdrawn); reply rate = brands replied / brands reached; deal metrics by campaign use the deal's originating campaign.`;
 }
 
 type Msg = OpenAI.Chat.Completions.ChatCompletionMessageParam;
@@ -42,7 +48,7 @@ export async function POST(req: Request) {
   const db = await loadDB();
   const ctx = new ToolCtx(db, date, user);
   const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  const model = process.env.OPENAI_MODEL || "gpt-4o-mini";
+  const model = process.env.OPENAI_MODEL || "gpt-4.1-mini";
   const tools = TOOL_DEFS.map((t) => ({ type: "function" as const, function: { name: t.name, description: t.description, parameters: t.parameters as unknown as Record<string, unknown> } }));
 
   const convo: Msg[] = [{ role: "system", content: systemPrompt(date, user, page) }, ...messages.slice(-20).map((m) => ({ role: m.role, content: m.content }) as Msg)];
@@ -52,7 +58,7 @@ export async function POST(req: Request) {
 
   try {
     for (let round = 0; round < 8; round++) {
-      const res = await client.chat.completions.create({ model, messages: convo, tools, temperature: 0.1 });
+      const res = await client.chat.completions.create({ model, messages: convo, tools, temperature: 0.1, tool_choice: round === 0 ? "required" : "auto" });
       const msg = res.choices[0].message;
       if (!msg.tool_calls?.length) {
         const reply = msg.content ?? "";
