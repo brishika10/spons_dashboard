@@ -10,7 +10,7 @@ const PROGRESS = ["prospecting", "contacted", "proposal_sent", "negotiating", "p
 
 export default function DealDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { snap, db, openModal, askAI, canEditDeal, act, setPageContext, openDrawer, asOf } = useApp();
+  const { snap, db, openModal, canEditDeal, act, setPageContext, openDrawer, asOf } = useApp();
   const [note, setNote] = useState("");
   const d = snap!.deals.find((x) => x.opportunity_id === id);
   useEffect(() => { setPageContext(d ? `Deal ${d.opportunity_name} (${id})` : ""); return () => setPageContext(""); }, [d, id, setPageContext]);
@@ -35,7 +35,6 @@ export default function DealDetail({ params }: { params: Promise<{ id: string }>
           <select disabled={!editable} value="" onChange={(e) => e.target.value && openModal({ type: "move", opportunity_id: id, to: e.target.value })} className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm bg-white" title={editable ? "" : "Only the owner or lead can move this deal"}><option value="">Move stage…</option>{STAGES.filter((s) => s !== d.stage).map((s) => <option key={s} value={s}>{label(s)}</option>)}</select>
           <Btn onClick={() => openModal({ type: "task", prefill: { linked_type: "deal", linked_id: id, contact_id: d.primary_contact_id, title: `Follow up ${d.brand_name} deal` } })}>+ Task</Btn>
           <Btn onClick={() => openModal({ type: "log", prefill: { brand_id: d.brand_id, contact_id: d.primary_contact_id, sponsor_campaign_id: d.sponsor_campaign_id } })}>Log interaction</Btn>
-          <Btn variant="primary" onClick={() => askAI(`What is the status of the ${d.opportunity_name} deal (${id}) and what should we do next?`)}>Ask AI about this deal</Btn>
         </>} />
       {!editable && <div className="text-xs text-gray-500 mb-3">Read only for you — this deal is owned by {d.owner_name}.</div>}
 

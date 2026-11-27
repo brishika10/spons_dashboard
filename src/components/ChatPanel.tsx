@@ -4,7 +4,7 @@ import { marked } from "marked";
 import { usePathname, useRouter } from "next/navigation";
 import { useApp } from "./AppContext";
 import { MessageCircle, X } from "lucide-react";
-import { Btn, Chip, cx } from "./ui";
+import { Btn, cx } from "./ui";
 import { fdate } from "@/lib/format";
 import type { Draft } from "@/lib/chatTools";
 
@@ -82,7 +82,6 @@ export default function ChatPanel() {
     <aside className="fixed bottom-5 right-5 z-40 w-[calc(100vw-40px)] sm:w-[400px] h-[min(640px,calc(100vh-100px))] bg-white border border-gray-200 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
       <div className="px-4 py-3 border-b">
         <div className="flex items-center justify-between"><h2 className="font-semibold">{ASSISTANT_NAME}</h2><div className="flex gap-1"><Btn size="sm" variant="ghost" onClick={() => setMsgs([])}>New chat</Btn><button onClick={() => setChatOpen(false)} className="p-1 rounded hover:bg-gray-100 text-gray-500" title="Minimise"><X size={18} /></button></div></div>
-        <div className="flex flex-wrap gap-1 mt-1"><Chip color="indigo">Data as of {fdate(asOf)}</Chip>{(pageContext || pathname) && <Chip>Viewing: {pageContext || pathname}</Chip>}</div>
       </div>
       <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
         <div className="flex justify-start">

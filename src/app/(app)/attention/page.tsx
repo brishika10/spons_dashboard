@@ -10,7 +10,7 @@ import { attentionItems } from "@/lib/calc";
 import { inrShort, pct, fdate } from "@/lib/format";
 
 export default function Attention() {
-  const { snap, db, user, asOf, askAI, openModal, isLead, act } = useApp();
+  const { snap, db, user, asOf, openModal, isLead, act } = useApp();
   const p = useSearchParams();
   const s = snap!;
   const [owner, setOwner] = useState(p.get("owner") ?? "");
@@ -29,7 +29,6 @@ export default function Attention() {
       <PageHeader title="Needs Attention" sub={`${active.length} items need action as of ${fdate(asOf)}`} right={<>
         <Select value={owner} onChange={setOwner} placeholder="All owners" options={db!.team.map((t) => ({ value: t.owner_id, label: t.owner_name }))} />
         <Select value={type} onChange={setType} placeholder="All types" options={types.map((t) => ({ value: t, label: t }))} />
-        <Btn variant="primary" onClick={() => askAI("What should we focus on first and why?")}>Ask AI to prioritise</Btn>
         {isLead && <Btn onClick={() => openModal({ type: "settings" })}>Thresholds</Btn>}
       </>} />
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">

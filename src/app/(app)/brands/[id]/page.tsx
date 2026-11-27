@@ -9,7 +9,7 @@ import { inr, fdate, label, ago } from "@/lib/format";
 
 export default function BrandDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { snap, db, openModal, askAI, href, act, openDrawer, asOf, setPageContext } = useApp();
+  const { snap, db, openModal, href, act, openDrawer, asOf, setPageContext } = useApp();
   const router = useRouter();
   const s = snap!;
   const b = s.brandRows.find((x) => x.brand_id === id);
@@ -31,7 +31,6 @@ export default function BrandDetail({ params }: { params: Promise<{ id: string }
           <Btn onClick={() => openModal({ type: "task", prefill: { linked_type: "brand", linked_id: id, title: `Follow up ${b.brand_name}` } })}>+ Task</Btn>
           <select value="" onChange={(e) => e.target.value && openModal({ type: "status", brand_id: id, status: e.target.value })} className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm bg-white"><option value="">Change status…</option>{["unreviewed", "engaged", "qualified", "unqualified", "dormant"].filter((x) => x !== b.status).map((x) => <option key={x} value={x}>{label(x)}</option>)}</select>
           {deal ? <Btn onClick={() => router.push(href(`/deals/${deal.opportunity_id}`))}>Open deal</Btn> : <Btn onClick={() => openModal({ type: "deal", prefill: { brand_id: id, owner_id: b.owner_id } })}>+ Create deal</Btn>}
-          <Btn onClick={() => askAI(`Summarise ${b.brand_name} (${id}) and tell me what we should do next.`)}>Ask AI about this brand</Btn>
         </>} />
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
         <Card className="xl:col-span-2" title="Interaction timeline"><Timeline brand_id={id} /></Card>

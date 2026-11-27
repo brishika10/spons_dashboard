@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useApp, MIN_DATE, MAX_DATE } from "./AppContext";
 import { Avatar, Btn, cx } from "./ui";
 import { attentionItems, daysBetween } from "@/lib/calc";
-import { fdate } from "@/lib/format";
 import Modals from "./Modals";
 import Drawers from "./Drawers";
 import ChatPanel from "./ChatPanel";
@@ -31,7 +30,7 @@ export function useAttention() {
 }
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
-  const { user, db, snap, chatOpen, toasts, loading } = useApp();
+  const { user, db, snap, toasts, loading } = useApp();
   const [collapsed, setCollapsed] = useState(false);
   if (!user) return <div className="p-10"><div className="skeleton h-10 w-64" /></div>;
   return (
@@ -50,7 +49,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 }
 
 function TopBar() {
-  const { user, asOf, setAsOf, href, openModal, chatOpen, setChatOpen, snap, db, isLead, toast, refresh, openDrawer } = useApp();
+  const { user, asOf, setAsOf, href, openModal, snap, db, isLead, toast, refresh, openDrawer } = useApp();
   const router = useRouter();
   const [menu, setMenu] = useState(false);
   const [bell, setBell] = useState(false);
@@ -81,7 +80,6 @@ function TopBar() {
       <div className="flex items-center gap-2 mx-auto">
         <input type="date" value={asOf} min={MIN_DATE} max={MAX_DATE} onChange={(e) => e.target.value && setAsOf(e.target.value)} className="border border-gray-300 rounded-lg px-2 py-1 text-sm" title="As-of date: every number is computed as of the end of this day (IST)" />
         <Btn size="sm" onClick={() => setAsOf(MAX_DATE)} title="Latest date in the data (20 Apr 2025)">Today</Btn>
-        <span className="text-xs text-gray-500 hidden xl:inline">Data as of {fdate(asOf)}, end of day IST</span>
       </div>
       <GlobalSearch />
       <div className="relative">

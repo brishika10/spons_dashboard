@@ -10,7 +10,7 @@ import { taskBucket, STAGES } from "@/lib/calc";
 
 export default function CampaignDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { snap, db, openModal, askAI, setPageContext, openDrawer, asOf } = useApp();
+  const { snap, db, openModal, setPageContext, openDrawer, asOf } = useApp();
   const s = snap!;
   const c = s.campaignRows.find((r) => r.sponsor_campaign_id === id);
   const meta = db!.campaigns.find((x) => x.sponsor_campaign_id === id);
@@ -45,7 +45,6 @@ export default function CampaignDetail({ params }: { params: Promise<{ id: strin
           <Btn onClick={() => openModal({ type: "campaign", sponsor_campaign_id: id })}>Edit campaign</Btn>
           <Btn onClick={() => openModal({ type: "campaign", sponsor_campaign_id: id, tab: "decision" })}>Record decision</Btn>
           <Btn onClick={() => openModal({ type: "task", prefill: { linked_type: "campaign", linked_id: id, title: `${c.campaign_name}: ` } })}>+ Task for this campaign</Btn>
-          <Btn variant="primary" onClick={() => askAI(`How is ${c.campaign_name} performing and what should we do?`)}>Ask AI about this campaign</Btn>
         </>} />
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
         <div className="xl:col-span-2 space-y-4">

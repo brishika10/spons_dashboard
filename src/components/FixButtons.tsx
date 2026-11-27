@@ -6,7 +6,7 @@ import { addDays, type AttentionItem } from "@/lib/calc";
 
 /** Action buttons for a Needs Attention item; "Create task" pre-fills title, link, owner and due = as-of + 2 days. */
 export function FixButtons({ item: i, compact }: { item: AttentionItem; compact?: boolean }) {
-  const { openModal, href, act, asOf, isLead, askAI } = useApp();
+  const { openModal, href, act, asOf, isLead } = useApp();
   const router = useRouter();
   const task = () => openModal({ type: "task", prefill: {
     title: i.type === "Stalled deal" ? `Unblock: ${i.headline}` : i.type === "Hot lead not followed up" ? `Book meeting: ${i.headline.split(" replied")[0]}` : i.type === "Qualified, no deal" ? `Open deal: ${i.headline.split(" is qualified")[0]}` : i.headline,
@@ -16,7 +16,7 @@ export function FixButtons({ item: i, compact }: { item: AttentionItem; compact?
   const log = () => openModal({ type: "log", prefill: { brand_id: i.brand_id, contact_id: i.contact_id } });
   const b: React.ReactNode[] = [];
   switch (i.type) {
-    case "Behind target": b.push(<Btn key="p" size="sm" onClick={() => router.push(href("/pipeline?stage=open&view=table"))}>View pipeline</Btn>, <Btn key="t" size="sm" onClick={task}>Create task</Btn>); if (!compact) b.push(<Btn key="ai" size="sm" variant="ghost" onClick={() => askAI("We are behind target. Which open deals should we push first and why?")}>Ask AI</Btn>); break;
+    case "Behind target": b.push(<Btn key="p" size="sm" onClick={() => router.push(href("/pipeline?stage=open&view=table"))}>View pipeline</Btn>, <Btn key="t" size="sm" onClick={task}>Create task</Btn>); break;
     case "Stalled deal": b.push(<Btn key="o" size="sm" onClick={() => router.push(href(`/deals/${i.opportunity_id}`))}>Open deal</Btn>, <Btn key="t" size="sm" onClick={task}>Create task</Btn>, <Btn key="l" size="sm" onClick={log}>Log interaction</Btn>); break;
     case "Hot lead not followed up": b.push(<Btn key="l" size="sm" variant="primary" onClick={log}>Log interaction</Btn>, <Btn key="t" size="sm" onClick={task}>Create task</Btn>); break;
     case "Qualified, no deal": b.push(<Btn key="o" size="sm" onClick={() => router.push(href(`/brands/${i.brand_id}`))}>Open brand</Btn>, <Btn key="t" size="sm" onClick={task}>Create task</Btn>); break;

@@ -40,11 +40,30 @@ export async function mutate(user: User, action: string, p: P, asOf: string): Pr
   switch (action) {
     // ---------------- interactions ----------------
     case "log_interaction": {
-      req(p, "brand_id", "contact_id", "sponsor_campaign_id", "channel", "event_type", "outcome");
+      // A brand and/or contact found during outreach can be created in the same save (new_brand / new_contact).
+      const nb = (p.new_brand ?? null) as { brand_name?: string; industry?: string; owner_id?: string } | null;
+      const nc = (p.new_contact ?? null) as { contact_name?: string; job_title?: string } | null;
+      req(p, "sponsor_campaign_id", "channel", "event_type", "outcome");
+      if (!nb) req(p, "brand_id");
+      if (!nc) req(p, "contact_id");
+      if (nb && (!nb.brand_name?.trim() || !nb.industry?.trim())) throw new MutationError("New brand needs a name and an industry");
+      if (nc && (!nc.contact_name?.trim() || !nc.job_title?.trim())) throw new MutationError("New contact needs a name and a job title");
       const logged_by = str(p.logged_by) ?? me;
       const occurred_at = str(p.occurred_at) ?? now;
-      const brand = await one(`select brand_name, owner_id from brands where brand_id=$1`, [p.brand_id]);
-      const contact = await one(`select contact_name from sponsor_contacts where contact_id=$1`, [p.contact_id]);
+      let newBrandId: string | null = null, newContactId: string | null = null, newBrandOwner: string | null = null, newBrandOwnerName: string | null = null;
+      if (nb) {
+        const dup = await one(`select brand_id from brands where lower(trim(brand_name)) = lower(trim($1))`, [nb.brand_name]);
+        if (dup) throw new MutationError(`"${nb.brand_name}" already exists. Pick it from the brand list instead.`);
+        newBrandId = rid("UB");
+        newBrandOwner = (isLead(user) ? str(nb.owner_id) : null) ?? me ?? logged_by;
+        if (!newBrandOwner) throw new MutationError("Pick an owner for the new brand");
+        newBrandOwnerName = await teamName(newBrandOwner);
+      }
+      const brand_id = newBrandId ?? String(p.brand_id);
+      const brand = nb ? { brand_name: nb.brand_name!.trim(), owner_id: newBrandOwner } : await one(`select brand_name, owner_id from brands where brand_id=$1`, [brand_id]);
+      if (nc) newContactId = rid("UCON");
+      const contact_id = newContactId ?? String(p.contact_id);
+      const contact = nc ? { contact_name: nc.contact_name!.trim() } : await one(`select contact_name from sponsor_contacts where contact_id=$1 and brand_id=$2`, [contact_id, brand_id]);
       const camp = await one(`select campaign_name from sponsor_campaigns where sponsor_campaign_id=$1`, [p.sponsor_campaign_id]);
       if (!brand || !contact || !camp) throw new MutationError("Unknown brand, contact or campaign");
       const id = rid("USI");
@@ -52,23 +71,28 @@ export async function mutate(user: User, action: string, p: P, asOf: string): Pr
       if (followUp) req(p, "next_contact_date", "next_action");
       let task_id: string | null = null;
       await tx(async (q) => {
+        if (newBrandId) {
+          await q(`insert into brands (brand_id, brand_name, industry, owner_name, owner_id, created_at, source, created_by, updated_at) values ($1,$2,$3,$4,$5,$6,'user',$7,$8)`, [newBrandId, brand.brand_name, nb!.industry!.trim(), newBrandOwnerName, newBrandOwner, occurred_at, user.user_id, realNow()]);
+          await q(`insert into brand_qualification values ($1,$2,'unreviewed','Brand added in app while logging an interaction; fit not assessed.',$3,$4,$5,$6,'user',$7,$8)`, [rid("UBQ"), brand.brand_name, camp.campaign_name, occurred_at, newBrandId, p.sponsor_campaign_id, user.user_id, realNow()]);
+        }
+        if (newContactId) await q(`insert into sponsor_contacts (contact_id, contact_name, job_title, brand_name, brand_id, created_at, source, created_by, updated_at) values ($1,$2,$3,$4,$5,$6,'user',$7,$8)`, [newContactId, contact.contact_name, nc!.job_title!.trim(), brand.brand_name, brand_id, occurred_at, user.user_id, realNow()]);
         await q(`insert into sponsor_interactions (interaction_id, brand_name, contact_name, campaign_name, channel, event_type, outcome, summary, occurred_at, attempt_id, origin_interaction_id, brand_id, contact_id, sponsor_campaign_id, owner_id, source, created_by, updated_at)
           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'user',$16,$17)`,
-          [id, brand.brand_name, contact.contact_name, camp.campaign_name, p.channel, p.event_type, p.outcome, str(p.notes) ?? `Logged ${String(p.event_type).replace(/_/g, " ")}`, occurred_at, id, str(p.origin_interaction_id), p.brand_id, p.contact_id, p.sponsor_campaign_id, logged_by, user.user_id, realNow()]);
+          [id, brand.brand_name, contact.contact_name, camp.campaign_name, p.channel, p.event_type, p.outcome, str(p.notes) ?? `Logged ${String(p.event_type).replace(/_/g, " ")}`, occurred_at, id, str(p.origin_interaction_id), brand_id, contact_id, p.sponsor_campaign_id, logged_by, user.user_id, realNow()]);
         await q(`insert into interaction_details values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
           [id, str(p.sentiment), str(p.notes), followUp, followUp ? str(p.next_contact_date) : null, followUp ? str(p.next_action) : null, p.budget_mentioned_inr ? Number(p.budget_mentioned_inr) : null,
             Array.isArray(p.interest_areas) ? (p.interest_areas as string[]).join(", ") : str(p.interest_areas), p.decision_maker_involved == null || p.decision_maker_involved === "" ? null : !!p.decision_maker_involved,
             Array.isArray(p.objections) ? (p.objections as string[]).join(", ") : str(p.objections)]);
-        if (p.event_type === "opt_out" || p.outcome === "do_not_contact") await q(`update sponsor_contacts set do_not_contact=true, updated_at=$2 where contact_id=$1`, [p.contact_id, realNow()]);
+        if (p.event_type === "opt_out" || p.outcome === "do_not_contact") await q(`update sponsor_contacts set do_not_contact=true, updated_at=$2 where contact_id=$1`, [contact_id, realNow()]);
         if (followUp && p.create_task !== false) {
           task_id = rid("TASK");
           await q(`insert into tasks values ($1,$2,$3,'brand',$4,$5,$6,$7,'Medium','To do','interaction',$8,$9,null)`,
-            [task_id, `${p.next_action}: ${contact.contact_name} (${brand.brand_name})`, str(p.notes), p.brand_id, p.contact_id, logged_by, p.next_contact_date, user.user_id, now]);
+            [task_id, `${p.next_action}: ${contact.contact_name} (${brand.brand_name})`, str(p.notes), brand_id, contact_id, logged_by, p.next_contact_date, user.user_id, now]);
           await q(`insert into task_comments values ($1,$2,$3,$4,$5,'activity')`, [rid("C"), task_id, user.user_id, "Created from interaction log", now]);
         }
       });
-      const qual = await one(`select qualification_status from brand_qualification where brand_id=$1 and effective_at <= $2 order by effective_at desc limit 1`, [p.brand_id, end]);
-      return { interaction_id: id, task_id, suggest_qualify: p.outcome === "positive" && qual?.qualification_status !== "qualified", brand_name: brand.brand_name };
+      const qual = await one(`select qualification_status from brand_qualification where brand_id=$1 and effective_at <= $2 order by effective_at desc limit 1`, [brand_id, end]);
+      return { interaction_id: id, brand_id, contact_id, new_brand: !!newBrandId, new_contact: !!newContactId, task_id, suggest_qualify: p.outcome === "positive" && qual?.qualification_status !== "qualified", brand_name: brand.brand_name };
     }
     case "update_interaction": {
       req(p, "interaction_id");

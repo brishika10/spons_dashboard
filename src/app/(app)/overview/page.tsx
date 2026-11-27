@@ -9,7 +9,7 @@ import { trend, activityStats } from "@/lib/calc";
 import { inr, inrShort, pct, fdate, label } from "@/lib/format";
 
 export default function Overview() {
-  const { snap, db, asOf, href, askAI } = useApp();
+  const { snap, db, asOf, href } = useApp();
   const router = useRouter();
   const params = useSearchParams();
   const [tab, setTab] = useState<"performance" | "sponsors">(params.get("tab") === "sponsors" ? "sponsors" : "performance");
@@ -30,7 +30,6 @@ export default function Overview() {
       <PageHeader title="Overview" sub={`Team performance vs target as of ${fdate(asOf)}`} right={<>
         <span title={`Earlier: ${launch.target_version} — ${launch.qualified_brands_goal} qualified / ${launch.confirmed_partnerships_goal} partnerships from ${fdate(launch.effective_at)}`}><Chip color="indigo">{k.target_version}, from {fdate(k.target_effective_at)}</Chip></span>
         <Btn onClick={() => window.print()}>Export summary (PDF)</Btn>
-        <Btn onClick={() => askAI("Are we on track for partnerships?")}>Ask AI</Btn>
       </>} />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
